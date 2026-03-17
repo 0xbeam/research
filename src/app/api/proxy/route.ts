@@ -1,4 +1,5 @@
 import { scanUrl } from "@/lib/brin";
+import { isPrivateHostname } from "@/lib/ssrf-guard";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -19,6 +20,15 @@ export async function GET(request: Request) {
     return Response.json({ error: "only http/https allowed" }, { status: 400 });
   }
 
+  // Block requests to internal/private network targets (SSRF prevention)
+  if (isPrivateHostname(parsed.hostname)) {
+    return Response.json(
+      { error: "blocked_ssrf", detail: "Requests to internal/private addresses are not allowed" },
+      { status: 403 },
+    );
+  }
+
+  // Fail closed: if brin scan throws, block the request
   try {
     const scan = await scanUrl(target);
     if (!scan.safe) {
@@ -29,11 +39,14 @@ export async function GET(request: Request) {
           score: scan.score,
           threats: scan.threats,
         },
-        { status: 403 }
+        { status: 403 },
       );
     }
-  } catch {
-    // Allow request through if brin is unreachable
+  } catch (err) {
+    return Response.json(
+      { error: "security_scan_unavailable", detail: String(err) },
+      { status: 503 },
+    );
   }
 
   try {
@@ -59,7 +72,7 @@ export async function GET(request: Request) {
   } catch (err) {
     return Response.json(
       { error: "upstream fetch failed", detail: String(err) },
-      { status: 502 }
+      { status: 502 },
     );
   }
 }

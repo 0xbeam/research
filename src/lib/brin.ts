@@ -37,13 +37,15 @@ export async function scanUrl(url: string): Promise<BrinScanResult> {
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) {
-      return { score: 100, verdict: "unknown", confidence: "low", safe: true, url };
+      // Fail closed: treat scanner unavailability as unsafe
+      return { score: 0, verdict: "scanner_unavailable", confidence: "none", safe: false, url };
     }
     const data: BrinResult = await res.json();
     cache.set(path, { result: data, expiry: Date.now() + CACHE_TTL_MS });
     return { ...data, safe: data.score >= SCORE_THRESHOLD, url };
   } catch {
-    return { score: 100, verdict: "unknown", confidence: "low", safe: true, url };
+    // Fail closed: treat scanner errors as unsafe
+    return { score: 0, verdict: "scanner_error", confidence: "none", safe: false, url };
   }
 }
 
@@ -96,19 +98,19 @@ export async function scanUrls(urls: string[]): Promise<BrinScanResult[]> {
       const bulkResults: BrinResult[] = data.results ?? [];
       for (let j = 0; j < uncachedIndices.length; j++) {
         const idx = uncachedIndices[j];
-        const brinResult = bulkResults[j] ?? { score: 100, verdict: "unknown", confidence: "low" };
+        const brinResult = bulkResults[j] ?? { score: 0, verdict: "scanner_unavailable", confidence: "none" };
         const path = buildBrinPath(urls[idx]);
         cache.set(path, { result: brinResult, expiry: Date.now() + CACHE_TTL_MS });
         results[idx] = { ...brinResult, safe: brinResult.score >= SCORE_THRESHOLD, url: urls[idx] };
       }
     } else {
       for (const idx of uncachedIndices) {
-        results[idx] = { score: 100, verdict: "unknown", confidence: "low", safe: true, url: urls[idx] };
+        results[idx] = { score: 0, verdict: "scanner_unavailable", confidence: "none", safe: false, url: urls[idx] };
       }
     }
   } catch {
     for (const idx of uncachedIndices) {
-      results[idx] = { score: 100, verdict: "unknown", confidence: "low", safe: true, url: urls[idx] };
+      results[idx] = { score: 0, verdict: "scanner_unavailable", confidence: "none", safe: false, url: urls[idx] };
     }
   }
 

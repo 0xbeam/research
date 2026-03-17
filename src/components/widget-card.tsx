@@ -169,6 +169,7 @@ export function WidgetCard({ widget, onRemove }: WidgetCardProps) {
             src={iframeSrc}
             className="absolute inset-0 w-full h-full border-0"
             title={widget.title}
+            sandbox="allow-scripts"
           />
         </CardContent>
       );
@@ -216,6 +217,7 @@ export function WidgetCard({ widget, onRemove }: WidgetCardProps) {
                     src={iframeSrc}
                     className="absolute inset-0 w-full h-full border-0"
                     title={widget.title}
+                    sandbox="allow-scripts"
                   />
                 </CardContent>
               ) : (

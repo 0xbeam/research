@@ -1,11 +1,19 @@
 import { getAllWidgets, upsertWidget, deleteWidget } from "@/db/widgets";
+import { stopWidget } from "@/lib/widget-runner";
+import { gateRequest } from "@/lib/api-auth";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = gateRequest(request);
+  if (denied) return denied;
+
   const rows = getAllWidgets();
   return Response.json({ widgets: rows });
 }
 
 export async function POST(request: Request) {
+  const denied = gateRequest(request);
+  if (denied) return denied;
+
   const body = await request.json();
   const { id, title, description, code, files, layout, messages } = body as {
     id: string;
@@ -35,11 +43,16 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const denied = gateRequest(request);
+  if (denied) return denied;
+
   const { id } = (await request.json()) as { id: string };
   if (!id) {
     return Response.json({ error: "id required" }, { status: 400 });
   }
 
   deleteWidget(id);
+  // Clean up runtime/build artifacts in the container
+  stopWidget(id).catch(console.error);
   return Response.json({ ok: true });
 }

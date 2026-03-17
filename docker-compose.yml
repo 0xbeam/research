@@ -3,7 +3,9 @@ services:
     image: caddy:2-alpine
     container_name: caddy
     restart: unless-stopped
-    network_mode: host
+    ports:
+      - "80:80"
+      - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -15,13 +17,20 @@ services:
     build: .
     container_name: infinite-monitor
     restart: unless-stopped
-    network_mode: host
+    ports:
+      - "3000:3000"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      # SECURITY: Docker socket is mounted read-only. The app needs it to
+      # manage widget-runtime containers. A future improvement should use a
+      # Docker socket proxy (e.g. tecnativa/docker-socket-proxy) to limit
+      # allowed API calls.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
       - app-data:/app/data
     environment:
       - DATABASE_PATH=/app/data/widgets.db
       - HOSTNAME=0.0.0.0
+      # Set API_SECRET to gate sensitive routes when deployed publicly:
+      # - API_SECRET=<your-secret-here>
     depends_on:
       widget-base:
         condition: service_completed_successfully

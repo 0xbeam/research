@@ -30,6 +30,6 @@ lint: ## Run linter
 clean: ## Remove build artifacts, Docker container, and volume
 	rm -rf .next node_modules data/widgets.db
 	-docker rm -f widget-runtime 2>/dev/null
-	-docker volume rm widget-runtime-dist 2>/dev/null
+	-docker volume rm widget-dist 2>/dev/null
 
 all: setup dev ## Full bootstrap: install, build Docker, start dev server

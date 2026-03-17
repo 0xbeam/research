@@ -1,11 +1,10 @@
 import { streamText, stepCountIs, tool } from "ai";
 import { z } from "zod";
 import { createModel, isAnthropicModel } from "@/lib/create-model";
-import { Bash } from "just-bash";
-import { createBashTool } from "bash-tool";
 import {
   writeWidgetFile,
   readWidgetFile,
+  listWidgetFiles,
   rebuildWidget,
 } from "@/lib/widget-runner";
 import {
@@ -145,39 +144,44 @@ export async function POST(request: Request) {
   const selectedModel = modelStr ?? "anthropic:claude-sonnet-4-6";
   const useAnthropic = isAnthropicModel(selectedModel);
 
-  const SANDBOX_ROOT = "/widget";
-
-  const widgetSandbox = {
-    async executeCommand(command: string) {
-      const bash = new Bash({ javascript: true });
-      const result = await bash.exec(command);
-      return { stdout: result.stdout, stderr: result.stderr, exitCode: result.exitCode };
-    },
-    async readFile(absolutePath: string) {
-      const relative = absolutePath.startsWith(SANDBOX_ROOT + "/")
-        ? absolutePath.slice(SANDBOX_ROOT.length + 1)
-        : absolutePath.startsWith("/") ? absolutePath.slice(1) : absolutePath;
-      const content = await readWidgetFile(widgetId, relative);
-      if (content === null) throw new Error(`File not found: ${relative}`);
-      return content;
-    },
-    async writeFiles(files: Array<{ path: string; content: string | Buffer }>) {
-      for (const f of files) {
-        const relative = f.path.startsWith(SANDBOX_ROOT + "/")
-          ? f.path.slice(SANDBOX_ROOT.length + 1)
-          : f.path.startsWith("/") ? f.path.slice(1) : f.path;
-        const content = typeof f.content === "string" ? f.content : f.content.toString("utf-8");
-        await writeWidgetFile(widgetId, relative, content);
-        if (relative === "src/App.tsx") {
-          rebuildWidget(widgetId).catch(console.error);
-        }
+  // Scoped file tools — no shell execution
+  const writeFileTool = tool({
+    description:
+      "Write a file inside the widget project. Writing src/App.tsx triggers a container rebuild.",
+    inputSchema: z.object({
+      path: z.string().describe("Relative file path under the widget project (e.g. src/App.tsx)"),
+      content: z.string().describe("Full file content to write"),
+    }),
+    execute: async ({ path, content }) => {
+      await writeWidgetFile(widgetId, path, content);
+      if (path === "src/App.tsx" || path === "/src/App.tsx") {
+        rebuildWidget(widgetId).catch(console.error);
       }
+      return { ok: true, path };
     },
-  };
+  });
 
-  const { tools: bashTools } = await createBashTool({
-    sandbox: widgetSandbox,
-    destination: SANDBOX_ROOT,
+  const readFileTool = tool({
+    description:
+      "Read a file from the widget project.",
+    inputSchema: z.object({
+      path: z.string().describe("Relative file path to read (e.g. src/App.tsx)"),
+    }),
+    execute: async ({ path }) => {
+      const content = await readWidgetFile(widgetId, path);
+      if (content === null) return { error: `File not found: ${path}` };
+      return { path, content };
+    },
+  });
+
+  const listFilesTool = tool({
+    description:
+      "List all files in the widget project.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      const files = await listWidgetFiles(widgetId);
+      return { files };
+    },
   });
 
   const listDashboardWidgetsTool = tool({
@@ -227,7 +231,9 @@ export async function POST(request: Request) {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const tools: Record<string, any> = {
-    ...bashTools,
+    writeFile: writeFileTool,
+    readFile: readFileTool,
+    listFiles: listFilesTool,
     listDashboardWidgets: listDashboardWidgetsTool,
     readWidgetCode: readWidgetCodeTool,
   };
@@ -308,11 +314,11 @@ export async function POST(request: Request) {
                   toolName: "readFile",
                   args: { path: input?.path },
                 });
-              } else if (part.toolName === "bash") {
+              } else if (part.toolName === "listFiles") {
                 send({
                   type: "tool-call",
-                  toolName: "bash",
-                  args: { command: input?.command },
+                  toolName: "listFiles",
+                  args: {},
                 });
               } else if (part.toolName === "listDashboardWidgets") {
                 send({

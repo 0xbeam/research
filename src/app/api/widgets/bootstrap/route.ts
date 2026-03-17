@@ -4,8 +4,11 @@ import {
   addWidgetDependencies,
   rebuildWidget,
 } from "@/lib/widget-runner";
+import { gateRequest } from "@/lib/api-auth";
 
 export async function POST(request: Request) {
+  const denied = gateRequest(request);
+  if (denied) return denied;
   const { widgets } = (await request.json()) as {
     widgets: Array<{
       id: string;

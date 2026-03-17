@@ -2,6 +2,13 @@ import { NextRequest } from "next/server";
 import { ensureWidget } from "@/lib/widget-runner";
 import { getWidgetCode } from "@/db/widgets";
 
+// SECURITY NOTE: Widgets are still served same-origin via this route.
+// The iframe sandbox="allow-scripts" in widget-card.tsx blocks access to
+// parent localStorage, window.parent, and top-level navigation. However,
+// same-origin means the sandbox can be bypassed if a widget opens a new
+// window (popup). A future improvement should serve widgets from a
+// separate origin (e.g. a different port or subdomain) to fully isolate them.
+
 const LOADING_HTML = `<!DOCTYPE html>
 <html class="dark">
 <head><meta charset="UTF-8"><meta http-equiv="refresh" content="2"></head>
