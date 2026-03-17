@@ -1,135 +1,91 @@
-# Infinite Monitor
+# 🖥️ infinite-monitor — AI-powered dashboard builder
 
-[![GitHub stars](https://img.shields.io/github/stars/homanp/infinite-monitor?style=social)](https://github.com/homanp/infinite-monitor)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![CI](https://github.com/homanp/infinite-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/homanp/infinite-monitor/actions/workflows/ci.yml)
+> Describe widgets in plain English, get live React components on an infinite canvas. Each widget is a full React app running in an isolated iframe — with its own deps, API calls, charts, maps, and interactive UI.
 
-An AI-powered dashboard builder. Describe the widget you want in plain English and an AI agent writes, builds, and deploys it in real time.
-
-Each widget is a full React app — with its own dependencies, API calls, charts, maps, and interactive UI — running in an isolated iframe. Drag, resize, and organize them on an infinite canvas for any domain: cybersecurity, OSINT, trading, prediction markets, or anything you can describe.
+[![GitHub stars](https://img.shields.io/github/stars/0xbeam/infinite-monitor?style=social)](https://github.com/0xbeam/infinite-monitor) [![CI](https://github.com/0xbeam/infinite-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/0xbeam/infinite-monitor/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 <p align="center">
   <img src="assets/demo.gif" alt="Infinite Monitor" width="100%">
 </p>
 
-## How it works
+## Features
 
-1. Click **Add Widget** and describe what you want
-2. An AI agent writes the React code, installs dependencies, and builds it inside a Docker container
-3. The widget renders live in an iframe on your dashboard
-4. Iterate by chatting — the agent rewrites and rebuilds in seconds
+| Feature | Description |
+|---------|-------------|
+| **Natural language → widget** | Describe what you want, AI writes + builds + deploys it in real time |
+| **BYOK** | 15 AI providers, 35+ models. Enter keys in UI or via env vars. Switch per conversation |
+| **Infinite canvas** | Pan, zoom, drag, resize on an unbounded grid with snap-to-grid placement |
+| **Dashboard-aware agents** | Each widget's agent sees other widgets on the dashboard and reads their source |
+| **Multiple dashboards** | Separate dashboards for different domains, switch instantly |
+| **Live web search** | Agent searches the web for API docs and patterns while building |
+| **Dashboard templates** | Pre-built templates for common domains or build from scratch |
+| **Iterative chat** | Refine any widget by chatting — agent rewrites and rebuilds in seconds |
 
-## Quick start
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) 20+
-- [Docker](https://www.docker.com/) running locally
-- An API key from any [supported provider](#supported-providers) (Anthropic, OpenAI, Google, xAI, Mistral, and more)
-- [Make](https://www.gnu.org/software/make/) (pre-installed on macOS/Linux)
-
-### Setup
+## Quick Start
 
 ```bash
-git clone https://github.com/homanp/infinite-monitor.git
-cd infinite-monitor
+git clone https://github.com/0xbeam/infinite-monitor.git && cd infinite-monitor
+echo "ANTHROPIC_API_KEY=sk-ant-..." > .env.local   # any supported provider works
+make all                                             # install + build Docker image + dev server
 ```
 
-Create `.env.local` with at least one provider key:
+Open [http://localhost:3000](http://localhost:3000). Run `make help` for all targets.
 
-```bash
-# Pick any provider — or add multiple
-ANTHROPIC_API_KEY=sk-ant-...
-# OPENAI_API_KEY=sk-...
-# GOOGLE_GENERATIVE_AI_API_KEY=...
-```
-
-See [`.env.example`](.env.example) for the full list of supported environment variables.
-
-Bootstrap everything (install deps + build Docker image + start dev server):
-
-```bash
-make all
-```
-
-Or step by step:
+Step by step:
 
 ```bash
 make setup   # npm install + build widget-base Docker image
 make dev     # start Next.js dev server
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Run `make help` to see all available targets.
+### Prerequisites
+
+Node.js 20+ · Docker · Make · at least one provider API key
+
+## Supported Providers
+
+| Provider | Env Var | Models |
+|----------|---------|--------|
+| Anthropic | `ANTHROPIC_API_KEY` | Claude 4 Opus, Claude 4 Sonnet |
+| OpenAI | `OPENAI_API_KEY` | GPT-4o, o3, o4-mini |
+| Google | `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini 2.5 Pro, Flash |
+| xAI | `XAI_API_KEY` | Grok |
+| Mistral | `MISTRAL_API_KEY` | Mistral Large |
+| DeepSeek | `DEEPSEEK_API_KEY` | DeepSeek V3 |
+| Groq | `GROQ_API_KEY` | Llama, Mixtral |
+| + 8 more | See `.env.example` | — |
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│  Next.js App                                            │
-│  ┌──────────────────────┐  ┌─────────────────────────┐  │
-│  │  Infinite Canvas     │  │  Chat Sidebar           │  │
-│  │  (pan / zoom / grid) │  │  (AI conversation)      │  │
-│  │                      │  │                          │  │
-│  │  ┌──────┐ ┌──────┐   │  │  User: "build a chart"  │  │
-│  │  │iframe│ │iframe│   │  │  Agent: writes code...   │  │
-│  │  │  w1  │ │  w2  │   │  │  Agent: building...      │  │
-│  │  └──────┘ └──────┘   │  │  ✓ Widget ready          │  │
-│  └──────────────────────┘  └─────────────────────────┘  │
-└──────────────────┬──────────────────────────────────────┘
-                   │
-     ┌─────────────┼─────────────────┐
-     │             │                 │
-     ▼             ▼                 ▼
-┌─────────┐  ┌──────────┐  ┌─────────────────┐
-│ SQLite  │  │ Docker   │  │ AI Providers    │
-│ (state) │  │ (builds) │  │ (BYOK)          │
-│         │  │          │  │                 │
-│ widgets │  │ vite     │  │ Anthropic       │
-│ layouts │  │ serve    │  │ OpenAI / Google  │
-│ files   │  │ dist/    │  │ xAI / Mistral…  │
-└─────────┘  └──────────┘  └─────────────────┘
+┌──────────────────────────────────────────────┐
+│  Next.js App                                  │
+│  ┌─────────────────┐  ┌────────────────────┐  │
+│  │ Infinite Canvas  │  │ Chat Sidebar       │  │
+│  │ (pan/zoom/grid)  │  │ (AI conversation)  │  │
+│  │ ┌─────┐ ┌─────┐  │  │                    │  │
+│  │ │ w1  │ │ w2  │  │  │ User → Agent →     │  │
+│  │ └─────┘ └─────┘  │  │ Build → Deploy     │  │
+│  └─────────────────┘  └────────────────────┘  │
+└───────────┬──────────────────────────────────┘
+      ┌─────┼──────────────┐
+      ▼     ▼              ▼
+  SQLite  Docker        AI Providers
+  (state) (Vite build)  (BYOK, 15+)
 ```
 
-**Client** — Next.js 16 + React 19. Zustand store persisted to localStorage. Widgets rendered as iframes on an infinite canvas with pan, zoom, minimap, and grid-snapped placement.
-
-**Server** — Next.js API routes. AI chat uses Vercel AI SDK with any supported provider. Widget files stored in SQLite via Drizzle ORM. CORS proxy for widget API calls.
-
-**Widget Runtime** — A single Docker container running `serve`. The agent writes files, Vite builds them, and the built output is served as static HTML. A Docker volume persists builds across container restarts.
-
-**Widget Template** — Each widget gets React 18, Tailwind CSS, Recharts, MapLibre GL, Framer Motion, date-fns, Lucide icons, and all shadcn/ui components out of the box.
-
-## Features
-
-**Bring your own key** — Pick from 15 AI providers and 35+ models. Enter your API key in the UI or set it via environment variables. Switch models per conversation.
-
-**Multiple dashboards** — Create separate dashboards for different domains. Switch between them instantly.
-
-**Dashboard-aware agents** — Each widget's AI agent can see what other widgets exist on the same dashboard and read their source code, so it builds complementary components instead of duplicating work.
-
-**Infinite canvas** — Pan, zoom, and place widgets anywhere on an unbounded grid. Drag widgets by their title bar, resize from the corner handle. Widgets snap to grid cells.
-
-**Live web search** — The agent searches the web for API documentation, data sources, and implementation patterns while building.
-
-**Dashboard templates** — Start from pre-built templates for common domains or build from scratch.
-
-## Supported providers
-
-Supports 15 AI providers including Anthropic, OpenAI, Google, xAI, Mistral, DeepSeek, Groq, and more. Enter your API key in the chat sidebar or set it via environment variables. See [`.env.example`](.env.example) for the full list.
+**Widget template** includes React 18, Tailwind CSS, Recharts, MapLibre GL, Framer Motion, date-fns, Lucide icons, and all shadcn/ui components out of the box.
 
 ## Security
 
-**Local-first storage** — All API keys are stored in your browser's localStorage. They are sent to the server only for the duration of a request and are never persisted server-side.
+| Layer | Detail |
+|-------|--------|
+| **Local-first storage** | API keys in browser localStorage, never persisted server-side |
+| **Brin threat scanning** | External URLs scanned via [Brin](https://brin.sh) — threat scores below 30 are blocked |
 
-**Brin threat scanning** — Every external URL is scanned through [Brin](https://brin.sh) ([GitHub](https://github.com/superagent-ai/brin)) for threats. Web search results and CORS proxy requests with a threat score below 30 are blocked.
+## Stack
 
-## Contributing
-
-Contributions are welcome. Some areas that need work:
-
-- **Templates** — More pre-built dashboard templates for different domains
-- **Widget marketplace** — Share and import widgets between users
-- **Collaboration** — Real-time multi-user dashboard editing
-- **Mobile** — Responsive layout and touch gesture support
+Next.js 16 · React 19 · Zustand · SQLite/Drizzle · Docker/Vite · Vercel AI SDK · shadcn/ui
 
 ## License
 
