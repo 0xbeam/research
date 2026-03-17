@@ -91,7 +91,7 @@ export function ScrambleText({
           key={i}
           className={[
             "inline-block transition-colors duration-150",
-            settled[i] ? "" : "text-zinc-500",
+            settled[i] ? "" : "text-[#888]",
             charClassName?.(i),
           ]
             .filter(Boolean)

@@ -208,7 +208,7 @@ export type ReasoningContentProps = ComponentProps<
 };
 
 const streamdownPlugins = { cjk, code, math, mermaid };
-const shikiTheme = ["github-dark", "github-dark"] as const;
+const shikiTheme = ["github-light", "github-light"] as const;
 
 export const ReasoningContent = memo(
   ({ className, children, ...props }: ReasoningContentProps) => (

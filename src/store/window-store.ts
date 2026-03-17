@@ -8,7 +8,7 @@ export interface MessageAttachment {
   url: string;
 }
 
-export interface WidgetMessage {
+export interface WindowMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
@@ -29,11 +29,11 @@ export interface CanvasViewport {
   zoom: number;
 }
 
-export interface Widget {
+export interface Window {
   id: string;
   title: string;
   description: string;
-  messages: WidgetMessage[];
+  messages: WindowMessage[];
   layout: CanvasLayout;
   code: string | null;
   files: Record<string, string>;
@@ -43,16 +43,16 @@ export interface Widget {
 export interface Dashboard {
   id: string;
   title: string;
-  widgetIds: string[];
+  windowIds: string[];
   createdAt: number;
 }
 
-interface WidgetStore {
+interface WindowStore {
   dashboards: Dashboard[];
   activeDashboardId: string | null;
-  widgets: Widget[];
-  activeWidgetId: string | null;
-  streamingWidgetIds: string[];
+  windows: Window[];
+  activeWindowId: string | null;
+  streamingWindowIds: string[];
   currentActions: Record<string, string>;
   reasoningStreamingIds: string[];
   viewports: Record<string, CanvasViewport>;
@@ -62,24 +62,24 @@ interface WidgetStore {
   removeDashboard: (id: string) => void;
   setActiveDashboard: (id: string | null) => void;
 
-  addWidget: (title?: string, description?: string) => string;
-  addMessage: (widgetId: string, message: WidgetMessage) => void;
-  renameWidget: (id: string, title: string) => void;
-  setWidgetCode: (widgetId: string, code: string) => void;
-  setWidgetFile: (widgetId: string, path: string, content: string) => void;
-  deleteWidgetFile: (widgetId: string, path: string) => void;
-  clearWidgetCode: (widgetId: string) => void;
-  bumpIframeVersion: (widgetId: string) => void;
-  setStreaming: (widgetId: string, streaming: boolean) => void;
-  setCurrentAction: (widgetId: string, action: string | null) => void;
-  appendReasoningToMessage: (widgetId: string, messageId: string, text: string) => void;
-  setReasoningStreaming: (widgetId: string, streaming: boolean) => void;
-  removeWidget: (id: string) => void;
-  setActiveWidget: (id: string | null) => void;
-  updateWidgetLayout: (id: string, layout: Partial<CanvasLayout>) => void;
+  addWindow: (title?: string, description?: string) => string;
+  addMessage: (windowId: string, message: WindowMessage) => void;
+  renameWindow: (id: string, title: string) => void;
+  setWindowCode: (windowId: string, code: string) => void;
+  setWindowFile: (windowId: string, path: string, content: string) => void;
+  deleteWindowFile: (windowId: string, path: string) => void;
+  clearWindowCode: (windowId: string) => void;
+  bumpIframeVersion: (windowId: string) => void;
+  setStreaming: (windowId: string, streaming: boolean) => void;
+  setCurrentAction: (windowId: string, action: string | null) => void;
+  appendReasoningToMessage: (windowId: string, messageId: string, text: string) => void;
+  setReasoningStreaming: (windowId: string, streaming: boolean) => void;
+  removeWindow: (id: string) => void;
+  setActiveWindow: (id: string | null) => void;
+  updateWindowLayout: (id: string, layout: Partial<CanvasLayout>) => void;
   setViewport: (dashboardId: string, viewport: CanvasViewport) => void;
   applyTemplate: (template: {
-    widgets: Array<{
+    windows: Array<{
       title: string;
       description: string;
       code: string;
@@ -91,7 +91,7 @@ interface WidgetStore {
 
 let counter = 0;
 
-function generateId(prefix = "widget") {
+function generateId(prefix = "win") {
   return `${prefix}-${Date.now()}-${counter++}`;
 }
 
@@ -107,14 +107,14 @@ function migrateViewports(
   return migrated;
 }
 
-export function getNextPosition(widgets: Widget[], widgetIds: string[]): { x: number; y: number } {
-  const dashboardWidgets = widgets.filter((w) => widgetIds.includes(w.id));
-  if (dashboardWidgets.length === 0) return { x: 0, y: 0 };
+export function getNextPosition(windows: Window[], windowIds: string[]): { x: number; y: number } {
+  const dashboardWindows = windows.filter((w) => windowIds.includes(w.id));
+  if (dashboardWindows.length === 0) return { x: 0, y: 0 };
 
   let maxRight = 0;
   let yAtMaxRight = 0;
 
-  for (const w of dashboardWidgets) {
+  for (const w of dashboardWindows) {
     const right = w.layout.x + w.layout.w;
     if (right > maxRight) {
       maxRight = right;
@@ -125,14 +125,14 @@ export function getNextPosition(widgets: Widget[], widgetIds: string[]): { x: nu
   return { x: maxRight, y: yAtMaxRight };
 }
 
-export const useWidgetStore = create<WidgetStore>()(
+export const useWindowStore = create<WindowStore>()(
   persist(
     (set, get) => ({
       dashboards: [],
       activeDashboardId: null,
-      widgets: [],
-      activeWidgetId: null,
-      streamingWidgetIds: [],
+      windows: [],
+      activeWindowId: null,
+      streamingWindowIds: [],
       currentActions: {},
       reasoningStreamingIds: [],
       viewports: {},
@@ -140,7 +140,7 @@ export const useWidgetStore = create<WidgetStore>()(
       addDashboard: (title = "Dashboard") => {
         const id = generateId("dash");
         set((state) => ({
-          dashboards: [...state.dashboards, { id, title, widgetIds: [], createdAt: Date.now() }],
+          dashboards: [...state.dashboards, { id, title, windowIds: [], createdAt: Date.now() }],
           activeDashboardId: id,
         }));
         return id;
@@ -156,17 +156,17 @@ export const useWidgetStore = create<WidgetStore>()(
 
       removeDashboard: (id) => {
         const dashboard = get().dashboards.find((d) => d.id === id);
-        const widgetIds = dashboard?.widgetIds ?? [];
+        const windowIds = dashboard?.windowIds ?? [];
         set((state) => {
           const nextActions = { ...state.currentActions };
-          for (const wid of widgetIds) delete nextActions[wid];
+          for (const wid of windowIds) delete nextActions[wid];
           return {
             dashboards: state.dashboards.filter((d) => d.id !== id),
-            widgets: state.widgets.filter((w) => !widgetIds.includes(w.id)),
+            windows: state.windows.filter((w) => !windowIds.includes(w.id)),
             activeDashboardId: state.activeDashboardId === id ? null : state.activeDashboardId,
-            activeWidgetId: widgetIds.includes(state.activeWidgetId ?? "") ? null : state.activeWidgetId,
-            streamingWidgetIds: state.streamingWidgetIds.filter((wid) => !widgetIds.includes(wid)),
-            reasoningStreamingIds: state.reasoningStreamingIds.filter((wid) => !widgetIds.includes(wid)),
+            activeWindowId: windowIds.includes(state.activeWindowId ?? "") ? null : state.activeWindowId,
+            streamingWindowIds: state.streamingWindowIds.filter((wid) => !windowIds.includes(wid)),
+            reasoningStreamingIds: state.reasoningStreamingIds.filter((wid) => !windowIds.includes(wid)),
             currentActions: nextActions,
           };
         });
@@ -176,24 +176,23 @@ export const useWidgetStore = create<WidgetStore>()(
         set({ activeDashboardId: id });
       },
 
-      addWidget: (title = "Untitled Widget", description = "") => {
-        const { widgets, dashboards, activeDashboardId } = get();
+      addWindow: (title = "Untitled Window", description = "") => {
+        const { windows, dashboards, activeDashboardId } = get();
         let dashId = activeDashboardId;
 
-        // Auto-create a default dashboard if none exists
         if (!dashId || !dashboards.find((d) => d.id === dashId)) {
           dashId = generateId("dash");
           set((state) => ({
-            dashboards: [...state.dashboards, { id: dashId!, title: "Dashboard", widgetIds: [], createdAt: Date.now() }],
+            dashboards: [...state.dashboards, { id: dashId!, title: "Dashboard", windowIds: [], createdAt: Date.now() }],
             activeDashboardId: dashId,
           }));
         }
 
         const dashboard = get().dashboards.find((d) => d.id === dashId);
-        const pos = getNextPosition(widgets, dashboard?.widgetIds ?? []);
-        const id = generateId("widget");
+        const pos = getNextPosition(windows, dashboard?.windowIds ?? []);
+        const id = generateId("win");
 
-        const widget: Widget = {
+        const win: Window = {
           id,
           title,
           description,
@@ -210,56 +209,56 @@ export const useWidgetStore = create<WidgetStore>()(
         };
 
         set((state) => ({
-          widgets: [...state.widgets, widget],
+          windows: [...state.windows, win],
           dashboards: state.dashboards.map((d) =>
-            d.id === dashId ? { ...d, widgetIds: [...d.widgetIds, id] } : d
+            d.id === dashId ? { ...d, windowIds: [...d.windowIds, id] } : d
           ),
         }));
         return id;
       },
 
-      addMessage: (widgetId, message) => {
+      addMessage: (windowId, message) => {
         set({
-          widgets: get().widgets.map((w) =>
-            w.id === widgetId
+          windows: get().windows.map((w) =>
+            w.id === windowId
               ? { ...w, messages: [...w.messages, message] }
               : w
           ),
         });
       },
 
-      renameWidget: (id, title) => {
+      renameWindow: (id, title) => {
         set({
-          widgets: get().widgets.map((w) =>
+          windows: get().windows.map((w) =>
             w.id === id ? { ...w, title } : w
           ),
         });
       },
 
-      setWidgetCode: (widgetId, code) => {
+      setWindowCode: (windowId, code) => {
         set({
-          widgets: get().widgets.map((w) =>
-            w.id === widgetId
+          windows: get().windows.map((w) =>
+            w.id === windowId
               ? { ...w, code, files: { ...w.files, "src/App.tsx": code } }
               : w
           ),
         });
       },
 
-      setWidgetFile: (widgetId, path, content) => {
+      setWindowFile: (windowId, path, content) => {
         set({
-          widgets: get().widgets.map((w) =>
-            w.id === widgetId
+          windows: get().windows.map((w) =>
+            w.id === windowId
               ? { ...w, files: { ...w.files, [path]: content } }
               : w
           ),
         });
       },
 
-      deleteWidgetFile: (widgetId, path) => {
+      deleteWindowFile: (windowId, path) => {
         set({
-          widgets: get().widgets.map((w) => {
-            if (w.id !== widgetId) return w;
+          windows: get().windows.map((w) => {
+            if (w.id !== windowId) return w;
             const files = { ...w.files };
             delete files[path];
             return { ...w, files };
@@ -267,48 +266,48 @@ export const useWidgetStore = create<WidgetStore>()(
         });
       },
 
-      clearWidgetCode: (widgetId) => {
+      clearWindowCode: (windowId) => {
         set({
-          widgets: get().widgets.map((w) =>
-            w.id === widgetId ? { ...w, code: null, iframeVersion: 0 } : w
+          windows: get().windows.map((w) =>
+            w.id === windowId ? { ...w, code: null, iframeVersion: 0 } : w
           ),
         });
       },
 
-      bumpIframeVersion: (widgetId) => {
+      bumpIframeVersion: (windowId) => {
         set({
-          widgets: get().widgets.map((w) =>
-            w.id === widgetId
+          windows: get().windows.map((w) =>
+            w.id === windowId
               ? { ...w, iframeVersion: w.iframeVersion + 1 }
               : w
           ),
         });
       },
 
-      setStreaming: (widgetId, streaming) => {
+      setStreaming: (windowId, streaming) => {
         set((state) => ({
-          streamingWidgetIds: streaming
-            ? [...state.streamingWidgetIds.filter((id) => id !== widgetId), widgetId]
-            : state.streamingWidgetIds.filter((id) => id !== widgetId),
+          streamingWindowIds: streaming
+            ? [...state.streamingWindowIds.filter((id) => id !== windowId), windowId]
+            : state.streamingWindowIds.filter((id) => id !== windowId),
         }));
       },
 
-      setCurrentAction: (widgetId, action) => {
+      setCurrentAction: (windowId, action) => {
         set((state) => {
           const next = { ...state.currentActions };
           if (action === null) {
-            delete next[widgetId];
+            delete next[windowId];
           } else {
-            next[widgetId] = action;
+            next[windowId] = action;
           }
           return { currentActions: next };
         });
       },
 
-      appendReasoningToMessage: (widgetId, messageId, text) => {
+      appendReasoningToMessage: (windowId, messageId, text) => {
         set({
-          widgets: get().widgets.map((w) =>
-            w.id === widgetId
+          windows: get().windows.map((w) =>
+            w.id === windowId
               ? {
                   ...w,
                   messages: w.messages.map((m) =>
@@ -322,40 +321,40 @@ export const useWidgetStore = create<WidgetStore>()(
         });
       },
 
-      setReasoningStreaming: (widgetId, streaming) => {
+      setReasoningStreaming: (windowId, streaming) => {
         set((state) => ({
           reasoningStreamingIds: streaming
-            ? [...state.reasoningStreamingIds.filter((id) => id !== widgetId), widgetId]
-            : state.reasoningStreamingIds.filter((id) => id !== widgetId),
+            ? [...state.reasoningStreamingIds.filter((id) => id !== windowId), windowId]
+            : state.reasoningStreamingIds.filter((id) => id !== windowId),
         }));
       },
 
-      removeWidget: (id) => {
+      removeWindow: (id) => {
         set((state) => {
           const nextActions = { ...state.currentActions };
           delete nextActions[id];
           return {
-            widgets: state.widgets.filter((w) => w.id !== id),
+            windows: state.windows.filter((w) => w.id !== id),
             dashboards: state.dashboards.map((d) => ({
               ...d,
-              widgetIds: d.widgetIds.filter((wid) => wid !== id),
+              windowIds: d.windowIds.filter((wid) => wid !== id),
             })),
-            activeWidgetId:
-              state.activeWidgetId === id ? null : state.activeWidgetId,
-            streamingWidgetIds: state.streamingWidgetIds.filter((wid) => wid !== id),
+            activeWindowId:
+              state.activeWindowId === id ? null : state.activeWindowId,
+            streamingWindowIds: state.streamingWindowIds.filter((wid) => wid !== id),
             reasoningStreamingIds: state.reasoningStreamingIds.filter((wid) => wid !== id),
             currentActions: nextActions,
           };
         });
       },
 
-      setActiveWidget: (id) => {
-        set({ activeWidgetId: id });
+      setActiveWindow: (id) => {
+        set({ activeWindowId: id });
       },
 
-      updateWidgetLayout: (id, layout) => {
+      updateWindowLayout: (id, layout) => {
         set({
-          widgets: get().widgets.map((w) =>
+          windows: get().windows.map((w) =>
             w.id === id ? { ...w, layout: { ...w.layout, ...layout } } : w
           ),
         });
@@ -374,13 +373,13 @@ export const useWidgetStore = create<WidgetStore>()(
         if (!dashId || !dashboards.find((d) => d.id === dashId)) {
           dashId = generateId("dash");
           set((state) => ({
-            dashboards: [...state.dashboards, { id: dashId!, title: "Dashboard", widgetIds: [], createdAt: Date.now() }],
+            dashboards: [...state.dashboards, { id: dashId!, title: "Dashboard", windowIds: [], createdAt: Date.now() }],
             activeDashboardId: dashId,
           }));
         }
 
-        const newWidgets: Widget[] = template.widgets.map((tw) => {
-          const id = generateId("widget");
+        const newWindows: Window[] = template.windows.map((tw) => {
+          const id = generateId("win");
           const parsed = tw.layoutJson ? JSON.parse(tw.layoutJson) : {};
           const layout: CanvasLayout = {
             x: parsed.x ?? 0,
@@ -401,9 +400,9 @@ export const useWidgetStore = create<WidgetStore>()(
         });
 
         set((state) => ({
-          widgets: [...state.widgets, ...newWidgets],
+          windows: [...state.windows, ...newWindows],
           dashboards: state.dashboards.map((d) =>
-            d.id === dashId ? { ...d, widgetIds: [...d.widgetIds, ...newWidgets.map((w) => w.id)] } : d
+            d.id === dashId ? { ...d, windowIds: [...d.windowIds, ...newWindows.map((w) => w.id)] } : d
           ),
         }));
 
@@ -411,7 +410,7 @@ export const useWidgetStore = create<WidgetStore>()(
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            widgets: newWidgets.map((w) => ({
+            widgets: newWindows.map((w) => ({
               id: w.id,
               title: w.title,
               description: w.description,
@@ -423,12 +422,12 @@ export const useWidgetStore = create<WidgetStore>()(
       },
     }),
     {
-      name: "infinite-monitor-widgets",
+      name: "windows-state",
       merge: (persisted, current) => {
-        const stored = persisted as Partial<WidgetStore> | undefined;
+        const stored = persisted as Partial<WindowStore> | undefined;
         if (!stored) return current;
 
-        const widgets = (stored.widgets ?? []).map((w) => {
+        const windows = (stored.windows ?? []).map((w) => {
           const oldLayout = w.layout as unknown as Record<string, unknown>;
           const layout: CanvasLayout = {
             x: (oldLayout.x as number) ?? 0,
@@ -451,11 +450,11 @@ export const useWidgetStore = create<WidgetStore>()(
         });
 
         let dashboards = stored.dashboards ?? [];
-        if (dashboards.length === 0 && widgets.length > 0) {
+        if (dashboards.length === 0 && windows.length > 0) {
           dashboards = [{
             id: generateId("dash"),
             title: "Dashboard",
-            widgetIds: widgets.map((w) => w.id),
+            windowIds: windows.map((w) => w.id),
             createdAt: Date.now(),
           }];
         }
@@ -465,11 +464,11 @@ export const useWidgetStore = create<WidgetStore>()(
           ...stored,
           dashboards,
           activeDashboardId: stored.activeDashboardId ?? dashboards[0]?.id ?? null,
-          streamingWidgetIds: [],
+          streamingWindowIds: [],
           currentActions: {},
           reasoningStreamingIds: [],
           viewports: migrateViewports(stored.viewports),
-          widgets,
+          windows,
         };
       },
     }

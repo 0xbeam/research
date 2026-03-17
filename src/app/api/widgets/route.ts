@@ -1,12 +1,12 @@
-import { getAllWidgets, upsertWidget, deleteWidget } from "@/db/widgets";
-import { stopWidget } from "@/lib/widget-runner";
+import { getAllWindows, upsertWindow, deleteWindow } from "@/db/widgets";
+import { stopWindow } from "@/lib/widget-runner";
 import { gateRequest } from "@/lib/api-auth";
 
 export async function GET(request: Request) {
   const denied = gateRequest(request);
   if (denied) return denied;
 
-  const rows = getAllWidgets();
+  const rows = getAllWindows();
   return Response.json({ widgets: rows });
 }
 
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "id required" }, { status: 400 });
   }
 
-  upsertWidget({
+  upsertWindow({
     id,
     title,
     description,
@@ -51,8 +51,8 @@ export async function DELETE(request: Request) {
     return Response.json({ error: "id required" }, { status: 400 });
   }
 
-  deleteWidget(id);
+  deleteWindow(id);
   // Clean up runtime/build artifacts in the container
-  stopWidget(id).catch(console.error);
+  stopWindow(id).catch(console.error);
   return Response.json({ ok: true });
 }

@@ -2,27 +2,27 @@ import { streamText, stepCountIs, tool } from "ai";
 import { z } from "zod";
 import { createModel, isAnthropicModel } from "@/lib/create-model";
 import {
-  writeWidgetFile,
-  readWidgetFile,
-  listWidgetFiles,
-  rebuildWidget,
+  writeWindowFile,
+  readWindowFile,
+  listWindowFiles,
+  rebuildWindow,
 } from "@/lib/widget-runner";
 import {
   getAllDashboards,
-  getWidget,
-  getWidgetFiles,
+  getWindow,
+  getWindowFiles,
 } from "@/db/widgets";
 import { webSearch, type SearchProvider } from "@/lib/web-search";
 import { scanUrls } from "@/lib/brin";
 
-const SYSTEM_PROMPT = `You are a coding agent that builds React widget components.
+const SYSTEM_PROMPT = `You are a coding agent that builds React window components.
 
-The widget runs in a Vite + React environment inside a Docker container.
+The window runs in a Vite + React environment inside a Docker container.
 
 ## What You Are Building
 
-One focused widget — NOT an app, NOT a page, NOT a dashboard. The widget is embedded as an iframe inside a parent dashboard that ALREADY provides:
-- A title bar with the widget name
+One focused window — NOT an app, NOT a page, NOT a dashboard. The window is embedded as an iframe inside a parent dashboard that ALREADY provides:
+- A title bar with the window name
 - An expand/collapse button
 - A close button
 
@@ -94,11 +94,15 @@ Use \`useEffect\` with \`setInterval\` for polling. Always handle loading and er
 ## Styling
 
 - Tailwind CSS utility classes for all styling
-- Dark theme active (html has class="dark")
-- Use light text: text-zinc-100, text-zinc-300, text-white
-- Charts: bright colours (#60a5fa, #34d399, #f87171, #fbbf24, #a78bfa)
-- No rounded corners
-- Monospace font is default, base 13px
+- Light theme (white background, dark text)
+- Font stack: DM Sans (body), DM Mono (labels/code), Cormorant Garamond (editorial headings)
+- Text colors: text-[#111114] (primary), text-[#888] (secondary), text-[#aaa] (faint)
+- Backgrounds: bg-white (base), bg-[#F6F5F2] (surface/card), bg-[#EFEDE8] (hover)
+- Borders: border-[#E8E5E0]
+- Accent: #2A7A5B (forest green), hover: #1F5F46, light bg: #E8F5EE
+- Charts: use Gravity accent scale (#2A7A5B, #3DA87A, #1F5F46, #B8860B, #C0392B)
+- No rounded corners (--radius: 0)
+- Base font size 14px
 
 ## Workflow
 
@@ -110,17 +114,17 @@ Use \`useEffect\` with \`setInterval\` for polling. Always handle loading and er
 
 ## Dashboard Awareness
 
-You are building one widget within a larger dashboard. Use \`listDashboardWidgets\` to see what other widgets exist — their titles, descriptions, and whether they have code. Use \`readWidgetCode\` to inspect a sibling widget's source code when you need to match API patterns, data formats, or styling conventions.
+You are building one window within a larger dashboard. Use \`listDashboardWindows\` to see what other windows exist — their titles, descriptions, and whether they have code. Use \`readWindowCode\` to inspect a sibling window's source code when you need to match API patterns, data formats, or styling conventions.
 
-Design your widget to complement the others. Don't duplicate what they already show.
+Design your window to complement the others. Don't duplicate what they already show.
 
-Keep the widget focused, clean, and production-quality.`;
+Keep the window focused, clean, and production-quality.`;
 
 export async function POST(request: Request) {
   const body = await request.json();
   const {
     messages,
-    widgetId,
+    windowId,
     model: modelStr,
     apiKey,
     searchProvider,
@@ -130,15 +134,15 @@ export async function POST(request: Request) {
       role: "user" | "assistant";
       content: string | Array<Record<string, unknown>>;
     }>;
-    widgetId: string;
+    windowId: string;
     model?: string;
     apiKey?: string;
     searchProvider?: SearchProvider;
     searchApiKey?: string;
   };
 
-  if (!widgetId) {
-    return Response.json({ error: "widgetId required" }, { status: 400 });
+  if (!windowId) {
+    return Response.json({ error: "windowId required" }, { status: 400 });
   }
 
   const selectedModel = modelStr ?? "anthropic:claude-sonnet-4-6";
@@ -147,15 +151,15 @@ export async function POST(request: Request) {
   // Scoped file tools — no shell execution
   const writeFileTool = tool({
     description:
-      "Write a file inside the widget project. Writing src/App.tsx triggers a container rebuild.",
+      "Write a file inside the window project. Writing src/App.tsx triggers a container rebuild.",
     inputSchema: z.object({
-      path: z.string().describe("Relative file path under the widget project (e.g. src/App.tsx)"),
+      path: z.string().describe("Relative file path under the window project (e.g. src/App.tsx)"),
       content: z.string().describe("Full file content to write"),
     }),
     execute: async ({ path, content }) => {
-      await writeWidgetFile(widgetId, path, content);
+      await writeWindowFile(windowId, path, content);
       if (path === "src/App.tsx" || path === "/src/App.tsx") {
-        rebuildWidget(widgetId).catch(console.error);
+        rebuildWindow(windowId).catch(console.error);
       }
       return { ok: true, path };
     },
@@ -163,12 +167,12 @@ export async function POST(request: Request) {
 
   const readFileTool = tool({
     description:
-      "Read a file from the widget project.",
+      "Read a file from the window project.",
     inputSchema: z.object({
       path: z.string().describe("Relative file path to read (e.g. src/App.tsx)"),
     }),
     execute: async ({ path }) => {
-      const content = await readWidgetFile(widgetId, path);
+      const content = await readWindowFile(windowId, path);
       if (content === null) return { error: `File not found: ${path}` };
       return { path, content };
     },
@@ -176,55 +180,55 @@ export async function POST(request: Request) {
 
   const listFilesTool = tool({
     description:
-      "List all files in the widget project.",
+      "List all files in the window project.",
     inputSchema: z.object({}),
     execute: async () => {
-      const files = await listWidgetFiles(widgetId);
+      const files = await listWindowFiles(windowId);
       return { files };
     },
   });
 
-  const listDashboardWidgetsTool = tool({
+  const listDashboardWindowsTool = tool({
     description:
-      "List all widgets on the same dashboard as the current widget. Returns titles, descriptions, and whether they have code built. Use this to understand the dashboard context and avoid duplicating what other widgets already show.",
+      "List all windows on the same dashboard as the current window. Returns titles, descriptions, and whether they have code built. Use this to understand the dashboard context and avoid duplicating what other windows already show.",
     inputSchema: z.object({}),
     execute: async () => {
       const allDashboards = getAllDashboards();
       const parentDashboard = allDashboards.find((d) => {
         const ids: string[] = d.widgetIdsJson ? JSON.parse(d.widgetIdsJson) : [];
-        return ids.includes(widgetId);
+        return ids.includes(windowId);
       });
-      if (!parentDashboard) return { dashboard: null, widgets: [] };
+      if (!parentDashboard) return { dashboard: null, windows: [] };
 
-      const widgetIds: string[] = JSON.parse(parentDashboard.widgetIdsJson || "[]");
-      const siblings = widgetIds
-        .filter((id) => id !== widgetId)
+      const windowIds: string[] = JSON.parse(parentDashboard.widgetIdsJson || "[]");
+      const siblings = windowIds
+        .filter((id) => id !== windowId)
         .map((id) => {
-          const w = getWidget(id);
+          const w = getWindow(id);
           if (!w) return null;
           return { id: w.id, title: w.title, description: w.description, hasCode: !!w.code };
         })
         .filter(Boolean);
 
-      return { dashboard: parentDashboard.title, currentWidgetId: widgetId, widgets: siblings };
+      return { dashboard: parentDashboard.title, currentWindowId: windowId, windows: siblings };
     },
   });
 
-  const readWidgetCodeTool = tool({
+  const readWindowCodeTool = tool({
     description:
-      "Read the source code of another widget on the dashboard. Use this to match API patterns, data formats, or styling conventions used by sibling widgets.",
+      "Read the source code of another window on the dashboard. Use this to match API patterns, data formats, or styling conventions used by sibling windows.",
     inputSchema: z.object({
-      targetWidgetId: z.string().describe("The ID of the sibling widget to read"),
+      targetWindowId: z.string().describe("The ID of the sibling window to read"),
       path: z
         .string()
         .default("src/App.tsx")
         .describe("File path to read (default: src/App.tsx)"),
     }),
-    execute: async ({ targetWidgetId, path }) => {
-      const files = getWidgetFiles(targetWidgetId);
+    execute: async ({ targetWindowId, path }) => {
+      const files = getWindowFiles(targetWindowId);
       const content = files[path];
-      if (!content) return { error: "File not found", targetWidgetId, path };
-      const w = getWidget(targetWidgetId);
+      if (!content) return { error: "File not found", targetWindowId, path };
+      const w = getWindow(targetWindowId);
       return { title: w?.title, path, content };
     },
   });
@@ -234,8 +238,8 @@ export async function POST(request: Request) {
     writeFile: writeFileTool,
     readFile: readFileTool,
     listFiles: listFilesTool,
-    listDashboardWidgets: listDashboardWidgetsTool,
-    readWidgetCode: readWidgetCodeTool,
+    listDashboardWindows: listDashboardWindowsTool,
+    readWindowCode: readWindowCodeTool,
   };
 
   if (searchProvider && searchApiKey) {
@@ -299,9 +303,9 @@ export async function POST(request: Request) {
             case "tool-call": {
               const input = part.input as Record<string, unknown> | undefined;
               if (part.toolName === "writeFile") {
-                send({ type: "widget-file", path: input?.path, content: input?.content });
+                send({ type: "window-file", path: input?.path, content: input?.content });
                 if (input?.path === "src/App.tsx") {
-                  send({ type: "widget-code", code: input?.content });
+                  send({ type: "window-code", code: input?.content });
                 }
                 send({
                   type: "tool-call",
@@ -320,17 +324,17 @@ export async function POST(request: Request) {
                   toolName: "listFiles",
                   args: {},
                 });
-              } else if (part.toolName === "listDashboardWidgets") {
+              } else if (part.toolName === "listDashboardWindows") {
                 send({
                   type: "tool-call",
-                  toolName: "listDashboardWidgets",
+                  toolName: "listDashboardWindows",
                   args: {},
                 });
-              } else if (part.toolName === "readWidgetCode") {
+              } else if (part.toolName === "readWindowCode") {
                 send({
                   type: "tool-call",
-                  toolName: "readWidgetCode",
-                  args: { targetWidgetId: input?.targetWidgetId, path: input?.path },
+                  toolName: "readWindowCode",
+                  args: { targetWindowId: input?.targetWindowId, path: input?.path },
                 });
               } else if (part.toolName === "web_search") {
                 send({

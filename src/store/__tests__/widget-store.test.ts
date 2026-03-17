@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { getNextPosition } from "@/store/widget-store";
-import type { Widget } from "@/store/widget-store";
+import { getNextPosition } from "@/store/window-store";
+import type { Window } from "@/store/window-store";
 
-function makeWidget(id: string, x: number, y: number, w: number, h: number): Widget {
+function makeWindow(id: string, x: number, y: number, w: number, h: number): Window {
   return {
     id,
     title: id,
@@ -20,38 +20,38 @@ describe("getNextPosition", () => {
     expect(getNextPosition([], [])).toEqual({ x: 0, y: 0 });
   });
 
-  it("returns origin when no widgets match the dashboard", () => {
-    const widgets = [makeWidget("w1", 0, 0, 4, 3)];
-    expect(getNextPosition(widgets, ["other"])).toEqual({ x: 0, y: 0 });
+  it("returns origin when no windows match the dashboard", () => {
+    const windows = [makeWindow("w1", 0, 0, 4, 3)];
+    expect(getNextPosition(windows, ["other"])).toEqual({ x: 0, y: 0 });
   });
 
-  it("places next widget to the right when space is available", () => {
-    const widgets = [makeWidget("w1", 0, 0, 4, 3)];
-    expect(getNextPosition(widgets, ["w1"])).toEqual({ x: 4, y: 0 });
+  it("places next window to the right when space is available", () => {
+    const windows = [makeWindow("w1", 0, 0, 4, 3)];
+    expect(getNextPosition(windows, ["w1"])).toEqual({ x: 4, y: 0 });
   });
 
-  it("places to the right of the last widget in a full row", () => {
-    const widgets = [
-      makeWidget("w1", 0, 0, 4, 3),
-      makeWidget("w2", 4, 0, 4, 3),
-      makeWidget("w3", 8, 0, 4, 3),
+  it("places to the right of the last window in a full row", () => {
+    const windows = [
+      makeWindow("w1", 0, 0, 4, 3),
+      makeWindow("w2", 4, 0, 4, 3),
+      makeWindow("w3", 8, 0, 4, 3),
     ];
-    expect(getNextPosition(widgets, ["w1", "w2", "w3"])).toEqual({ x: 12, y: 0 });
+    expect(getNextPosition(windows, ["w1", "w2", "w3"])).toEqual({ x: 12, y: 0 });
   });
 
-  it("places next to rightmost widget on the last row", () => {
-    const widgets = [
-      makeWidget("w1", 0, 0, 4, 3),
-      makeWidget("w2", 4, 0, 4, 3),
+  it("places next to rightmost window on the last row", () => {
+    const windows = [
+      makeWindow("w1", 0, 0, 4, 3),
+      makeWindow("w2", 4, 0, 4, 3),
     ];
-    expect(getNextPosition(widgets, ["w1", "w2"])).toEqual({ x: 8, y: 0 });
+    expect(getNextPosition(windows, ["w1", "w2"])).toEqual({ x: 8, y: 0 });
   });
 
-  it("only considers widgets in the given dashboard", () => {
-    const widgets = [
-      makeWidget("w1", 0, 0, 4, 3),
-      makeWidget("w2", 4, 0, 4, 3),
+  it("only considers windows in the given dashboard", () => {
+    const windows = [
+      makeWindow("w1", 0, 0, 4, 3),
+      makeWindow("w2", 4, 0, 4, 3),
     ];
-    expect(getNextPosition(widgets, ["w1"])).toEqual({ x: 4, y: 0 });
+    expect(getNextPosition(windows, ["w1"])).toEqual({ x: 4, y: 0 });
   });
 });

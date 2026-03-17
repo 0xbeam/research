@@ -14,9 +14,9 @@ export async function POST(request: Request) {
   if (denied) return denied;
 
   const body = await request.json();
-  const { dashboards, widgets } = body as {
+  const { dashboards, windows } = body as {
     dashboards: Array<{ id: string; title: string; widgetIds: string[]; createdAt: number }>;
-    widgets: Array<{
+    windows: Array<{
       id: string;
       title: string;
       description: string;
@@ -27,6 +27,6 @@ export async function POST(request: Request) {
     }>;
   };
 
-  syncState({ dashboards: dashboards ?? [], widgets: widgets ?? [] });
+  syncState({ dashboards: dashboards ?? [], widgets: windows ?? [] });
   return Response.json({ ok: true });
 }

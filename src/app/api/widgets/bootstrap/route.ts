@@ -1,8 +1,8 @@
-import { upsertWidget } from "@/db/widgets";
+import { upsertWindow } from "@/db/widgets";
 import {
-  writeWidgetFile,
-  addWidgetDependencies,
-  rebuildWidget,
+  writeWindowFile,
+  addWindowDependencies,
+  rebuildWindow,
 } from "@/lib/widget-runner";
 import { gateRequest } from "@/lib/api-auth";
 
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   };
 
   for (const w of widgets) {
-    upsertWidget({
+    upsertWindow({
       id: w.id,
       title: w.title,
       description: w.description,
@@ -32,16 +32,16 @@ export async function POST(request: Request) {
       if (path === "deps.json") {
         try {
           const packages: string[] = JSON.parse(content);
-          await addWidgetDependencies(w.id, packages);
+          await addWindowDependencies(w.id, packages);
         } catch {}
         continue;
       }
       try {
-        await writeWidgetFile(w.id, path, content);
+        await writeWindowFile(w.id, path, content);
       } catch {}
     }
 
-    rebuildWidget(w.id).catch(console.error);
+    rebuildWindow(w.id).catch(console.error);
   }
 
   return Response.json({ ok: true, count: widgets.length });

@@ -5,16 +5,16 @@ import { ChevronDown, Plus, Pencil, Check, Trash2, LayoutDashboard } from "lucid
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { useWidgetStore } from "@/store/widget-store";
+import { useWindowStore } from "@/store/window-store";
 import { scheduleSyncToServer } from "@/lib/sync-db";
 
 export function DashboardPicker() {
-  const dashboards = useWidgetStore((s) => s.dashboards);
-  const activeDashboardId = useWidgetStore((s) => s.activeDashboardId);
-  const addDashboard = useWidgetStore((s) => s.addDashboard);
-  const renameDashboard = useWidgetStore((s) => s.renameDashboard);
-  const removeDashboard = useWidgetStore((s) => s.removeDashboard);
-  const setActiveDashboard = useWidgetStore((s) => s.setActiveDashboard);
+  const dashboards = useWindowStore((s) => s.dashboards);
+  const activeDashboardId = useWindowStore((s) => s.activeDashboardId);
+  const addDashboard = useWindowStore((s) => s.addDashboard);
+  const renameDashboard = useWindowStore((s) => s.renameDashboard);
+  const removeDashboard = useWindowStore((s) => s.removeDashboard);
+  const setActiveDashboard = useWindowStore((s) => s.setActiveDashboard);
 
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -87,11 +87,11 @@ export function DashboardPicker() {
   const handleDelete = useCallback((e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     const dashboard = dashboards.find((d) => d.id === id);
-    const widgetIds = dashboard?.widgetIds ?? [];
+    const windowIds = dashboard?.windowIds ?? [];
     removeDashboard(id);
 
-    // Delete widgets and dashboard from the server DB
-    for (const wid of widgetIds) {
+    // Delete windows and dashboard from the server DB
+    for (const wid of windowIds) {
       fetch("/api/widgets", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
@@ -102,10 +102,10 @@ export function DashboardPicker() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        dashboards: useWidgetStore.getState().dashboards.map((d) => ({
-          id: d.id, title: d.title, widgetIds: d.widgetIds, createdAt: d.createdAt,
+        dashboards: useWindowStore.getState().dashboards.map((d) => ({
+          id: d.id, title: d.title, windowIds: d.windowIds, createdAt: d.createdAt,
         })),
-        widgets: useWidgetStore.getState().widgets.map((w) => ({
+        widgets: useWindowStore.getState().windows.map((w) => ({
           id: w.id, title: w.title, description: w.description, code: w.code,
           layout: w.layout, messages: w.messages,
         })),
@@ -121,8 +121,8 @@ export function DashboardPicker() {
         size="sm"
         onClick={() => setOpen(!open)}
         className={cn(
-          "gap-1.5 border border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700 uppercase tracking-wider text-xs",
-          open && "bg-zinc-700"
+          "gap-1.5 border border-[#E8E5E0] bg-[#F6F5F2] text-[#111114] hover:bg-[#EFEDE8] uppercase tracking-wider text-xs",
+          open && "bg-[#EFEDE8]"
         )}
       >
         <LayoutDashboard className="h-4 w-4" />
@@ -133,7 +133,7 @@ export function DashboardPicker() {
       </Button>
 
       {open && (
-        <div className="absolute top-full left-0 mt-1 z-50 min-w-[220px] border border-zinc-700 bg-zinc-800 shadow-xl">
+        <div className="absolute top-full left-0 mt-1 z-50 min-w-[220px] border border-[#E8E5E0] bg-[#F6F5F2] shadow-xl">
           <div className="py-1">
             {dashboards.map((d) => (
               <div
@@ -142,8 +142,8 @@ export function DashboardPicker() {
                 className={cn(
                   "flex items-center gap-2 px-3 py-1.5 text-xs uppercase tracking-wider cursor-pointer transition-colors",
                   d.id === activeDashboardId
-                    ? "text-zinc-100 bg-zinc-700/50"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700/30"
+                    ? "text-[#111114] bg-[#EFEDE8]/50"
+                    : "text-[#aaa] hover:text-[#111114] hover:bg-[#EFEDE8]/30"
                 )}
               >
                 {editingId === d.id ? (
@@ -156,9 +156,9 @@ export function DashboardPicker() {
                       value={editValue}
                       onChange={(e) => setEditValue(e.target.value)}
                       onBlur={handleFinishEdit}
-                      className="h-6 text-xs bg-zinc-900 border-zinc-600 px-1.5 py-0"
+                      className="h-6 text-xs bg-white border-[#D8D5D0] px-1.5 py-0"
                     />
-                    <button type="submit" className="text-teal-400 hover:text-teal-300 shrink-0">
+                    <button type="submit" className="text-[#2A7A5B] hover:text-[#1F5F46] shrink-0">
                       <Check className="h-3 w-3" />
                     </button>
                   </form>
@@ -167,7 +167,7 @@ export function DashboardPicker() {
                     <span className="flex-1 truncate">{d.title}</span>
                     <button
                       onClick={(e) => handleStartEdit(e, d.id, d.title)}
-                      className="opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-zinc-300 shrink-0"
+                      className="opacity-0 group-hover:opacity-100 text-[#888] hover:text-[#111114] shrink-0"
                       style={{ opacity: d.id === activeDashboardId ? 0.6 : 0 }}
                       onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.opacity = "1"; }}
                       onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.opacity = d.id === activeDashboardId ? "0.6" : "0"; }}
@@ -177,7 +177,7 @@ export function DashboardPicker() {
                     {dashboards.length > 1 && (
                       <button
                         onClick={(e) => handleDelete(e, d.id)}
-                        className="text-zinc-500 hover:text-red-400 shrink-0"
+                        className="text-[#888] hover:text-[#C0392B] shrink-0"
                         style={{ opacity: 0 }}
                         onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.opacity = "1"; }}
                         onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.opacity = "0"; }}
@@ -191,7 +191,7 @@ export function DashboardPicker() {
             ))}
           </div>
 
-          <div className="border-t border-zinc-700">
+          <div className="border-t border-[#E8E5E0]">
             {creatingNew ? (
               <form
                 className="flex items-center gap-1.5 px-3 py-2"
@@ -202,16 +202,16 @@ export function DashboardPicker() {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Dashboard name…"
-                  className="h-6 text-xs bg-zinc-900 border-zinc-600 px-1.5 py-0 flex-1"
+                  className="h-6 text-xs bg-white border-[#D8D5D0] px-1.5 py-0 flex-1"
                 />
-                <button type="submit" className="text-teal-400 hover:text-teal-300 shrink-0">
+                <button type="submit" className="text-[#2A7A5B] hover:text-[#1F5F46] shrink-0">
                   <Check className="h-3 w-3" />
                 </button>
               </form>
             ) : (
               <button
                 onClick={() => setCreatingNew(true)}
-                className="flex items-center gap-1.5 w-full px-3 py-2 text-xs uppercase tracking-wider text-zinc-500 hover:text-zinc-200 hover:bg-zinc-700/30 transition-colors"
+                className="flex items-center gap-1.5 w-full px-3 py-2 text-xs uppercase tracking-wider text-[#888] hover:text-[#111114] hover:bg-[#EFEDE8]/30 transition-colors"
               >
                 <Plus className="h-3 w-3" />
                 New Dashboard

@@ -15,7 +15,7 @@ export const dashboards = sqliteTable("dashboards", {
 
 export const widgets = sqliteTable("widgets", {
   id: text("id").primaryKey(),
-  title: text("title").notNull().default("Untitled Widget"),
+  title: text("title").notNull().default("Untitled Window"),
   description: text("description").notNull().default(""),
   code: text("code"),
   filesJson: text("files_json"),
@@ -30,5 +30,5 @@ export const widgets = sqliteTable("widgets", {
 });
 
 export type DashboardRow = typeof dashboards.$inferSelect;
-export type WidgetRow = typeof widgets.$inferSelect;
-export type NewWidget = typeof widgets.$inferInsert;
+export type WindowRow = typeof widgets.$inferSelect;
+export type NewWindow = typeof widgets.$inferInsert;

@@ -101,7 +101,7 @@ export function ConversationContent({
 export function ConversationEmptyState({
   className,
   title = "Start building",
-  description = "Describe the widget you want to create.",
+  description = "Describe the window you want to create.",
   icon,
   ...props
 }: ComponentProps<"div"> & {
@@ -117,10 +117,10 @@ export function ConversationEmptyState({
       )}
       {...props}
     >
-      {icon && <div className="text-zinc-500">{icon}</div>}
+      {icon && <div className="text-[#888]">{icon}</div>}
       <div className="space-y-1">
-        <p className="text-sm font-medium text-zinc-200 uppercase tracking-wider">{title}</p>
-        <p className="text-sm text-zinc-500">{description}</p>
+        <p className="text-sm font-medium text-[#111114] uppercase tracking-wider">{title}</p>
+        <p className="text-sm text-[#888]">{description}</p>
       </div>
     </div>
   );
@@ -139,7 +139,7 @@ export function ConversationScrollButton({
       size="icon-sm"
       variant="outline"
       className={cn(
-        "absolute right-4 bottom-4 rounded-none border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800",
+        "absolute right-4 bottom-4 rounded-none border-[#E8E5E0] bg-white text-[#111114] hover:bg-[#F6F5F2]",
         className
       )}
       onClick={scrollToBottom}

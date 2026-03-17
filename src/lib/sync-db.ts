@@ -1,11 +1,11 @@
-import { useWidgetStore } from "@/store/widget-store";
+import { useWindowStore } from "@/store/window-store";
 
 let syncTimeout: ReturnType<typeof setTimeout> | null = null;
 
 export function scheduleSyncToServer() {
   if (syncTimeout) clearTimeout(syncTimeout);
   syncTimeout = setTimeout(() => {
-    const { dashboards, widgets } = useWidgetStore.getState();
+    const { dashboards, windows } = useWindowStore.getState();
     fetch("/api/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -13,10 +13,10 @@ export function scheduleSyncToServer() {
         dashboards: dashboards.map((d) => ({
           id: d.id,
           title: d.title,
-          widgetIds: d.widgetIds,
+          widgetIds: d.windowIds,
           createdAt: d.createdAt,
         })),
-        widgets: widgets.map((w) => ({
+        widgets: windows.map((w) => ({
           id: w.id,
           title: w.title,
           description: w.description,
@@ -29,11 +29,11 @@ export function scheduleSyncToServer() {
   }, 2000);
 }
 
-export function syncWidgetToDb() {
+export function syncWindowToDb() {
   scheduleSyncToServer();
 }
 
-export function deleteWidgetFromDb(widgetId: string) {
+export function deleteWindowFromDb(widgetId: string) {
   fetch("/api/widgets", {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },

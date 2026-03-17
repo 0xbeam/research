@@ -41,7 +41,7 @@ import {
 } from "@/components/ai-elements/model-selector";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useWidgetStore, type WidgetMessage, type MessageAttachment } from "@/store/widget-store";
+import { useWindowStore, type WindowMessage, type MessageAttachment } from "@/store/window-store";
 import { useSettingsStore } from "@/store/settings-store";
 import { PROVIDERS, parseModelString, findProvider } from "@/lib/model-registry";
 import { SearchProviderPicker } from "@/components/search-provider-picker";
@@ -87,7 +87,7 @@ function KittLoader() {
         return (
           <span
             key={i}
-            className="inline-block size-1.5 bg-zinc-300 transition-opacity duration-75"
+            className="inline-block size-1.5 bg-[#111114] transition-opacity duration-75"
             style={{ opacity }}
           />
         );
@@ -133,7 +133,7 @@ function ConversationMessages({
   streamingMsgId,
   activeAction,
 }: {
-  messages: WidgetMessage[];
+  messages: WindowMessage[];
   isStreaming: boolean;
   isReasoningStreaming: boolean;
   streamingMsgId: string | null;
@@ -188,13 +188,13 @@ function ConversationMessages({
 const draftInputs = new Map<string, string>();
 
 function updateAssistantMessage(
-  widgetId: string,
+  windowId: string,
   messageId: string,
   content: string
 ) {
-  useWidgetStore.setState((state) => ({
-    widgets: state.widgets.map((w) =>
-      w.id === widgetId
+  useWindowStore.setState((state) => ({
+    windows: state.windows.map((w) =>
+      w.id === windowId
         ? {
             ...w,
             messages: w.messages.map((m) =>
@@ -206,27 +206,27 @@ function updateAssistantMessage(
   }));
 }
 
-async function streamToWidget(
-  widgetId: string,
+async function streamToWindow(
+  windowId: string,
   messages: Array<{ role: "user" | "assistant"; content: string | Record<string, unknown>[] }>,
   model?: string,
   apiKey?: string,
 ) {
   const {
     addMessage,
-    setWidgetCode,
-    setWidgetFile,
+    setWindowCode,
+    setWindowFile,
     bumpIframeVersion,
     setStreaming,
     setCurrentAction,
     appendReasoningToMessage,
     setReasoningStreaming,
-  } = useWidgetStore.getState();
+  } = useWindowStore.getState();
 
-  setStreaming(widgetId, true);
+  setStreaming(windowId, true);
 
   let currentMsgId = nanoid();
-  addMessage(widgetId, { id: currentMsgId, role: "assistant", content: "" });
+  addMessage(windowId, { id: currentMsgId, role: "assistant", content: "" });
 
   let fullText = "";
   let hasEmittedText = false;
@@ -235,12 +235,12 @@ async function streamToWidget(
     currentMsgId = nanoid();
     fullText = "";
     hasEmittedText = false;
-    addMessage(widgetId, { id: currentMsgId, role: "assistant", content: "" });
+    addMessage(windowId, { id: currentMsgId, role: "assistant", content: "" });
   }
 
   try {
     const controller = new AbortController();
-    abortControllers.set(widgetId, controller);
+    abortControllers.set(windowId, controller);
 
     const { searchProvider, apiKeys: allKeys } = useSettingsStore.getState();
     const searchApiKey = searchProvider ? allKeys[searchProvider] : undefined;
@@ -250,7 +250,7 @@ async function streamToWidget(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         messages,
-        widgetId,
+        windowId,
         model,
         apiKey,
         ...(searchProvider && searchApiKey ? { searchProvider, searchApiKey } : {}),
@@ -260,7 +260,7 @@ async function streamToWidget(
 
     if (!res.ok) {
       const err = await res.text();
-      updateAssistantMessage(widgetId, currentMsgId, `Error: ${err}`);
+      updateAssistantMessage(windowId, currentMsgId, `Error: ${err}`);
       return;
     }
 
@@ -290,22 +290,22 @@ async function streamToWidget(
             if (hasEmittedText) {
               startNewAssistantMessage();
             }
-            setReasoningStreaming(widgetId, true);
-            appendReasoningToMessage(widgetId, currentMsgId, event.text);
+            setReasoningStreaming(windowId, true);
+            appendReasoningToMessage(windowId, currentMsgId, event.text);
           } else if (event.type === "text-delta") {
-            setReasoningStreaming(widgetId, false);
+            setReasoningStreaming(windowId, false);
             hasEmittedText = true;
             fullText += event.text;
-            updateAssistantMessage(widgetId, currentMsgId, fullText);
-          } else if (event.type === "widget-file") {
+            updateAssistantMessage(windowId, currentMsgId, fullText);
+          } else if (event.type === "window-file") {
             if (event.path && event.content) {
-              setWidgetFile(widgetId, event.path, event.content);
+              setWindowFile(windowId, event.path, event.content);
             }
-          } else if (event.type === "widget-code") {
+          } else if (event.type === "window-code") {
             if (event.code) {
-              setWidgetCode(widgetId, event.code);
-              setCurrentAction(widgetId, "Building widget…");
-              setTimeout(() => bumpIframeVersion(widgetId), 15000);
+              setWindowCode(windowId, event.code);
+              setCurrentAction(windowId, "Building window…");
+              setTimeout(() => bumpIframeVersion(windowId), 15000);
             }
           } else if (event.type === "tool-call") {
             let action = "";
@@ -313,32 +313,32 @@ async function streamToWidget(
               const filePath = event.args?.path ?? "";
               action =
                 filePath === "src/App.tsx"
-                  ? "Writing widget code"
+                  ? "Writing window code"
                   : `Writing ${filePath}`;
             } else if (event.toolName === "readFile") {
               action = `Reading ${event.args?.path ?? "file"}`;
             } else if (event.toolName === "bash") {
               const cmd = String(event.args?.command ?? "");
               action = cmd.length > 40 ? `Running: ${cmd.slice(0, 40)}…` : `Running: ${cmd}`;
-            } else if (event.toolName === "listDashboardWidgets") {
-              action = "Checking dashboard widgets";
-            } else if (event.toolName === "readWidgetCode") {
-              action = `Reading ${event.args?.targetWidgetId ?? "sibling"} code`;
+            } else if (event.toolName === "listDashboardWindows") {
+              action = "Checking dashboard windows";
+            } else if (event.toolName === "readWindowCode") {
+              action = `Reading ${event.args?.targetWindowId ?? "sibling"} code`;
             } else if (event.toolName === "web_search") {
               action = event.args?.query
                 ? `Searching "${event.args.query}"`
                 : "Searching the web";
             }
-            if (action) setCurrentAction(widgetId, action);
+            if (action) setCurrentAction(windowId, action);
           } else if (event.type === "abort") {
             updateAssistantMessage(
-              widgetId,
+              windowId,
               currentMsgId,
               fullText || "[Interrupted]"
             );
           } else if (event.type === "error") {
             updateAssistantMessage(
-              widgetId,
+              windowId,
               currentMsgId,
               `Error: ${event.error}`
             );
@@ -350,15 +350,15 @@ async function streamToWidget(
     }
   } catch (err) {
     if ((err as Error).name === "AbortError") {
-      updateAssistantMessage(widgetId, currentMsgId, fullText || "[Interrupted]");
+      updateAssistantMessage(windowId, currentMsgId, fullText || "[Interrupted]");
     } else {
-      updateAssistantMessage(widgetId, currentMsgId, `Error: ${String(err)}`);
+      updateAssistantMessage(windowId, currentMsgId, `Error: ${String(err)}`);
     }
   } finally {
-    abortControllers.delete(widgetId);
-    setCurrentAction(widgetId, null);
-    setReasoningStreaming(widgetId, false);
-    setStreaming(widgetId, false);
+    abortControllers.delete(windowId);
+    setCurrentAction(windowId, null);
+    setReasoningStreaming(windowId, false);
+    setStreaming(windowId, false);
   }
 }
 
@@ -397,7 +397,7 @@ function useModelSelector() {
 
   const trigger = (
     <ModelSelector open={open} onOpenChange={setOpen}>
-      <ModelSelectorTrigger className="inline-flex h-7 items-center gap-1.5 px-2 text-xs text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 transition-colors cursor-pointer">
+      <ModelSelectorTrigger className="inline-flex h-7 items-center gap-1.5 px-2 text-xs text-[#888] hover:text-[#111114] hover:bg-[#EFEDE8] transition-colors cursor-pointer">
         <ModelSelectorLogo provider={providerId as "anthropic"} className="size-3.5" />
         <span>{model?.name ?? modelId}</span>
         {!hasKey && <span className="size-1.5 rounded-full bg-yellow-500/70 shrink-0" />}
@@ -434,11 +434,11 @@ function useModelSelector() {
         onChange={(e) => setKeyInput(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && handleSaveKey()}
         placeholder={`${provider?.name ?? providerId} API key...`}
-        className="flex-1 bg-zinc-900 border border-zinc-800 text-xs px-2.5 py-1.5 text-zinc-300 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600"
+        className="flex-1 bg-white border border-[#E8E5E0] text-xs px-2.5 py-1.5 text-[#111114] placeholder:text-[#aaa] focus:outline-none focus:border-[#D8D5D0]"
       />
       <button
         onClick={handleSaveKey}
-        className="px-2.5 py-1.5 text-xs uppercase tracking-wider bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
+        className="px-2.5 py-1.5 text-xs uppercase tracking-wider bg-[#2A7A5B] hover:bg-[#1F5F46] text-white transition-colors"
       >
         Save
       </button>
@@ -450,30 +450,30 @@ function useModelSelector() {
 
 export function ChatSidebar() {
   const { trigger: modelTrigger, keyInputEl: modelKeyInput } = useModelSelector();
-  const widgets = useWidgetStore((s) => s.widgets);
-  const activeWidgetId = useWidgetStore((s) => s.activeWidgetId);
-  const streamingWidgetIds = useWidgetStore((s) => s.streamingWidgetIds);
-  const currentActions = useWidgetStore((s) => s.currentActions);
-  const reasoningStreamingIds = useWidgetStore((s) => s.reasoningStreamingIds);
-  const setActiveWidget = useWidgetStore((s) => s.setActiveWidget);
-  const addMessage = useWidgetStore((s) => s.addMessage);
-  const renameWidget = useWidgetStore((s) => s.renameWidget);
+  const windows = useWindowStore((s) => s.windows);
+  const activeWindowId = useWindowStore((s) => s.activeWindowId);
+  const streamingWindowIds = useWindowStore((s) => s.streamingWindowIds);
+  const currentActions = useWindowStore((s) => s.currentActions);
+  const reasoningStreamingIds = useWindowStore((s) => s.reasoningStreamingIds);
+  const setActiveWindow = useWindowStore((s) => s.setActiveWindow);
+  const addMessage = useWindowStore((s) => s.addMessage);
+  const renameWindow = useWindowStore((s) => s.renameWindow);
 
-  const activeAction = activeWidgetId ? (currentActions[activeWidgetId] ?? null) : null;
-  const isReasoningStreaming = activeWidgetId ? reasoningStreamingIds.includes(activeWidgetId) : false;
+  const activeAction = activeWindowId ? (currentActions[activeWindowId] ?? null) : null;
+  const isReasoningStreaming = activeWindowId ? reasoningStreamingIds.includes(activeWindowId) : false;
 
-  const activeWidget = useMemo(
-    () => widgets.find((w) => w.id === activeWidgetId) ?? null,
-    [activeWidgetId, widgets]
+  const activeWindow = useMemo(
+    () => windows.find((w) => w.id === activeWindowId) ?? null,
+    [activeWindowId, windows]
   );
 
-  const isActiveStreaming = activeWidgetId
-    ? streamingWidgetIds.includes(activeWidgetId)
+  const isActiveStreaming = activeWindowId
+    ? streamingWindowIds.includes(activeWindowId)
     : false;
 
   const handleInterrupt = () => {
-    if (!activeWidgetId) return;
-    abortControllers.get(activeWidgetId)?.abort();
+    if (!activeWindowId) return;
+    abortControllers.get(activeWindowId)?.abort();
   };
 
   useEffect(() => {
@@ -483,27 +483,27 @@ export function ChatSidebar() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [isActiveStreaming, activeWidgetId]);
+  }, [isActiveStreaming, activeWindowId]);
 
   const [input, setInput] = useState("");
   const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
   const inputRef = useRef(input);
   useEffect(() => { inputRef.current = input; }, [input]);
 
-  const prevWidgetIdRef = useRef<string | null>(null);
+  const prevWindowIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (prevWidgetIdRef.current === activeWidgetId) return;
-    if (prevWidgetIdRef.current) {
-      draftInputs.set(prevWidgetIdRef.current, inputRef.current);
+    if (prevWindowIdRef.current === activeWindowId) return;
+    if (prevWindowIdRef.current) {
+      draftInputs.set(prevWindowIdRef.current, inputRef.current);
     }
-    prevWidgetIdRef.current = activeWidgetId;
-    const next = activeWidgetId ? (draftInputs.get(activeWidgetId) ?? "") : "";
+    prevWindowIdRef.current = activeWindowId;
+    const next = activeWindowId ? (draftInputs.get(activeWindowId) ?? "") : "";
     queueMicrotask(() => {
       setInput(next);
       setPendingFiles([]);
     });
-  }, [activeWidgetId]);
+  }, [activeWindowId]);
 
   const handleFiles = useCallback(async (fileList: FileList) => {
     const added: PendingFile[] = [];
@@ -573,36 +573,36 @@ export function ChatSidebar() {
   );
 
   useEffect(() => {
-    if (!activeWidget || activeWidget.messages.length > 0) return;
-    addMessage(activeWidget.id, {
+    if (!activeWindow || activeWindow.messages.length > 0) return;
+    addMessage(activeWindow.id, {
       id: nanoid(),
       role: "assistant",
       content:
         "Tell me what you want this component to do, what data it should show, and the kind of layout you'd like.",
     });
-  }, [activeWidget, addMessage]);
+  }, [activeWindow, addMessage]);
 
-  const isOpen = activeWidget !== null;
+  const isOpen = activeWindow !== null;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const hasText = input.trim().length > 0;
     const hasFiles = pendingFiles.length > 0;
-    if (!activeWidget || (!hasText && !hasFiles) || isActiveStreaming) return;
+    if (!activeWindow || (!hasText && !hasFiles) || isActiveStreaming) return;
 
-    const widgetId = activeWidget.id;
+    const windowId = activeWindow.id;
     const userContent = input.trim();
     const filesToSend = [...pendingFiles];
     setInput("");
     setPendingFiles([]);
-    draftInputs.delete(widgetId);
+    draftInputs.delete(windowId);
 
-    const currentWidget = useWidgetStore
+    const currentWindow = useWindowStore
       .getState()
-      .widgets.find((w) => w.id === widgetId);
-    if (!currentWidget) return;
+      .windows.find((w) => w.id === windowId);
+    if (!currentWindow) return;
 
-    const isFirstUserMessage = !currentWidget.messages.some(
+    const isFirstUserMessage = !currentWindow.messages.some(
       (m) => m.role === "user"
     );
 
@@ -634,13 +634,13 @@ export function ChatSidebar() {
     }
 
     const messagesForApi = [
-      ...currentWidget.messages
+      ...currentWindow.messages
         .filter((m) => (m.role === "user" || m.role === "assistant") && m.content)
         .map((m) => ({ role: m.role, content: m.content })),
       { role: "user" as const, content: contentForApi },
     ];
 
-    addMessage(widgetId, {
+    addMessage(windowId, {
       id: nanoid(),
       role: "user",
       content: userContent,
@@ -659,12 +659,12 @@ export function ChatSidebar() {
       })
         .then((res) => res.ok ? res.json() : null)
         .then((data) => {
-          if (data?.title) renameWidget(widgetId, data.title);
+          if (data?.title) renameWindow(windowId, data.title);
         })
         .catch(() => {});
     }
 
-    streamToWidget(widgetId, messagesForApi, selectedModel, byokKey);
+    streamToWindow(windowId, messagesForApi, selectedModel, byokKey);
   }
 
   return (
@@ -676,36 +676,36 @@ export function ChatSidebar() {
     >
       <aside
         aria-hidden={!isOpen}
-        className="relative flex h-full w-md flex-col border-l border-zinc-800 bg-black"
+        className="relative flex h-full w-md flex-col border-l border-[#E8E5E0] bg-[#F6F5F2]"
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       >
         {isDragging && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center border-2 border-dashed border-zinc-500 bg-black/80">
-            <span className="text-xs text-zinc-400">Drop files here</span>
+          <div className="absolute inset-0 z-50 flex items-center justify-center border-2 border-dashed border-[#888] bg-white/80">
+            <span className="text-xs text-[#aaa]">Drop files here</span>
           </div>
         )}
         <div className="flex items-center justify-between gap-2 px-5 pt-3 pb-2">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <Pencil className="size-3 shrink-0 text-zinc-600" />
+            <Pencil className="size-3 shrink-0 text-[#aaa]" />
             <input
               type="text"
-              value={activeWidget?.title ?? ""}
+              value={activeWindow?.title ?? ""}
               onChange={(e) => {
-                if (activeWidget) renameWidget(activeWidget.id, e.target.value);
+                if (activeWindow) renameWindow(activeWindow.id, e.target.value);
               }}
-              className="min-w-0 flex-1 bg-transparent text-xs font-medium uppercase tracking-wider text-zinc-100 outline-none placeholder:text-zinc-500"
-              placeholder="Widget name…"
+              className="min-w-0 flex-1 bg-transparent text-xs font-medium uppercase tracking-wider text-[#111114] outline-none placeholder:text-[#888]"
+              placeholder="Window name…"
             />
           </div>
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="shrink-0 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-100"
-            onClick={() => setActiveWidget(null)}
+            className="shrink-0 text-[#888] hover:bg-[#EFEDE8] hover:text-[#111114]"
+            onClick={() => setActiveWindow(null)}
           >
             <X className="size-3.5" />
             <span className="sr-only">Close sidebar</span>
@@ -713,15 +713,15 @@ export function ChatSidebar() {
         </div>
 
         <Conversation className="min-h-0 flex-1">
-          <ConversationContent className="bg-black">
-            {activeWidget && activeWidget.messages.length > 0 ? (
+          <ConversationContent className="bg-[#F6F5F2]">
+            {activeWindow && activeWindow.messages.length > 0 ? (
               <ConversationMessages
-                messages={activeWidget.messages}
+                messages={activeWindow.messages}
                 isStreaming={isActiveStreaming}
                 isReasoningStreaming={isReasoningStreaming}
                 streamingMsgId={
                   isActiveStreaming
-                    ? (activeWidget.messages.findLast((m) => m.role === "assistant")?.id ?? null)
+                    ? (activeWindow.messages.findLast((m) => m.role === "assistant")?.id ?? null)
                     : null
                 }
                 activeAction={activeAction}
@@ -730,7 +730,7 @@ export function ChatSidebar() {
               <ConversationEmptyState
                 icon={<MessageSquareDashed className="size-10" />}
                 title="Start designing"
-                description="Select a widget and describe the component you want."
+                description="Select a window and describe the component you want."
               />
             )}
           </ConversationContent>
@@ -748,17 +748,17 @@ export function ChatSidebar() {
                       <img
                         src={pf.dataUrl}
                         alt={pf.file.name}
-                        className="h-10 w-auto max-w-[75px] object-cover border border-zinc-700"
+                        className="h-10 w-auto max-w-[75px] object-cover border border-[#E8E5E0]"
                       />
                     ) : (
-                      <span className="inline-flex items-center gap-1 border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] text-zinc-400">
+                      <span className="inline-flex items-center gap-1 border border-[#E8E5E0] bg-white px-2 py-1 text-[10px] text-[#aaa]">
                         {pf.file.name}
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={() => removeFile(pf.id)}
-                      className="absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center bg-zinc-700 text-zinc-300 hover:bg-zinc-600 opacity-0 group-hover/file:opacity-100 transition-opacity"
+                      className="absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center bg-[#E8E5E0] text-[#111114] hover:bg-[#D8D5D0] opacity-0 group-hover/file:opacity-100 transition-opacity"
                     >
                       <X className="size-2.5" />
                     </button>
@@ -778,7 +778,7 @@ export function ChatSidebar() {
                 {isActiveStreaming ? (
                   <span className="flex items-center gap-2 text-[9px] px-2">
                     <KittLoader />
-                    <span className="text-zinc-400">esc to interrupt</span>
+                    <span className="text-[#aaa]">esc to interrupt</span>
                   </span>
                 ) : (
                   <>
@@ -793,7 +793,7 @@ export function ChatSidebar() {
                   disabled={isActiveStreaming}
                 />
                 <PromptInputSubmit
-                  disabled={(!input.trim() && pendingFiles.length === 0) || !activeWidget || isActiveStreaming}
+                  disabled={(!input.trim() && pendingFiles.length === 0) || !activeWindow || isActiveStreaming}
                 />
               </div>
             </div>

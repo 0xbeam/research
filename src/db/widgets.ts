@@ -3,20 +3,20 @@ import { db, schema } from ".";
 
 const { widgets, dashboards } = schema;
 
-export type WidgetRecord = typeof widgets.$inferSelect;
+export type WindowRecord = typeof widgets.$inferSelect;
 export type DashboardRecord = typeof dashboards.$inferSelect;
 
-// ── Widgets ──
+// ── Windows ──
 
-export function getWidget(id: string): WidgetRecord | undefined {
+export function getWindow(id: string): WindowRecord | undefined {
   return db.select().from(widgets).where(eq(widgets.id, id)).get();
 }
 
-export function getAllWidgets(): WidgetRecord[] {
+export function getAllWindows(): WindowRecord[] {
   return db.select().from(widgets).all();
 }
 
-export function upsertWidget(data: {
+export function upsertWindow(data: {
   id: string;
   title?: string;
   description?: string;
@@ -25,7 +25,7 @@ export function upsertWidget(data: {
   layoutJson?: string | null;
   messagesJson?: string | null;
 }) {
-  const existing = getWidget(data.id);
+  const existing = getWindow(data.id);
   if (existing) {
     db.update(widgets)
       .set({ ...data, updatedAt: sql`(unixepoch())` })
@@ -35,7 +35,7 @@ export function upsertWidget(data: {
     db.insert(widgets)
       .values({
         id: data.id,
-        title: data.title ?? "Untitled Widget",
+        title: data.title ?? "Untitled Window",
         description: data.description ?? "",
         code: data.code ?? null,
         filesJson: data.filesJson ?? null,
@@ -46,25 +46,25 @@ export function upsertWidget(data: {
   }
 }
 
-export function updateWidgetCode(id: string, code: string) {
+export function updateWindowCode(id: string, code: string) {
   db.update(widgets)
     .set({ code, updatedAt: sql`(unixepoch())` })
     .where(eq(widgets.id, id))
     .run();
 }
 
-export function updateWidgetTitle(id: string, title: string) {
+export function updateWindowTitle(id: string, title: string) {
   db.update(widgets)
     .set({ title, updatedAt: sql`(unixepoch())` })
     .where(eq(widgets.id, id))
     .run();
 }
 
-export function deleteWidget(id: string) {
+export function deleteWindow(id: string) {
   db.delete(widgets).where(eq(widgets.id, id)).run();
 }
 
-export function getWidgetCode(id: string): string | null {
+export function getWindowCode(id: string): string | null {
   const row = db
     .select({ code: widgets.code })
     .from(widgets)
@@ -73,7 +73,7 @@ export function getWidgetCode(id: string): string | null {
   return row?.code ?? null;
 }
 
-export function getWidgetFiles(id: string): Record<string, string> {
+export function getWindowFiles(id: string): Record<string, string> {
   const row = db
     .select({ filesJson: widgets.filesJson, code: widgets.code })
     .from(widgets)
@@ -87,7 +87,7 @@ export function getWidgetFiles(id: string): Record<string, string> {
   return {};
 }
 
-export function setWidgetFiles(id: string, files: Record<string, string>) {
+export function setWindowFiles(id: string, files: Record<string, string>) {
   const code = files["src/App.tsx"] ?? null;
   db.update(widgets)
     .set({
@@ -157,7 +157,7 @@ export function syncState(data: {
     });
   }
   for (const w of data.widgets) {
-    upsertWidget({
+    upsertWindow({
       id: w.id,
       title: w.title,
       description: w.description,
@@ -176,7 +176,7 @@ export function getFullState() {
     widgetIds: d.widgetIdsJson ? JSON.parse(d.widgetIdsJson) : [],
     createdAt: d.createdAt instanceof Date ? d.createdAt.getTime() / 1000 : d.createdAt,
   }));
-  const allWidgets = getAllWidgets().map((w) => ({
+  const allWindows = getAllWindows().map((w) => ({
     id: w.id,
     title: w.title,
     description: w.description,
@@ -185,5 +185,5 @@ export function getFullState() {
     layout: w.layoutJson ? JSON.parse(w.layoutJson) : null,
     messages: w.messagesJson ? JSON.parse(w.messagesJson) : [],
   }));
-  return { dashboards: allDashboards, widgets: allWidgets };
+  return { dashboards: allDashboards, widgets: allWindows };
 }

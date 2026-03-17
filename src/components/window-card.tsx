@@ -12,7 +12,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useWidgetStore, type Widget } from "@/store/widget-store";
+import { useWindowStore, type Window } from "@/store/window-store";
 
 // ─── TV static noise (shown while building) ───────────────────────────────────
 
@@ -67,22 +67,22 @@ function StaticNoise() {
   );
 }
 
-// ─── Widget card ──────────────────────────────────────────────────────────────
+// ─── Window card ──────────────────────────────────────────────────────────────
 
-interface WidgetCardProps {
-  widget: Widget;
+interface WindowCardProps {
+  win: Window;
   onRemove: (id: string) => void;
 }
 
-export function WidgetCard({ widget, onRemove }: WidgetCardProps) {
+export function WindowCard({ win, onRemove }: WindowCardProps) {
   const [expanded, setExpanded] = useState(false);
-  const activeWidgetId = useWidgetStore((s) => s.activeWidgetId);
-  const setActiveWidget = useWidgetStore((s) => s.setActiveWidget);
-  const clearWidgetCode = useWidgetStore((s) => s.clearWidgetCode);
-  const isBuilding = useWidgetStore((s) =>
-    s.streamingWidgetIds.includes(widget.id)
+  const activeWindowId = useWindowStore((s) => s.activeWindowId);
+  const setActiveWindow = useWindowStore((s) => s.setActiveWindow);
+  const clearWindowCode = useWindowStore((s) => s.clearWindowCode);
+  const isBuilding = useWindowStore((s) =>
+    s.streamingWindowIds.includes(win.id)
   );
-  const isActive = activeWidgetId === widget.id;
+  const isActive = activeWindowId === win.id;
 
   const collapse = useCallback(() => setExpanded(false), []);
 
@@ -98,34 +98,34 @@ export function WidgetCard({ widget, onRemove }: WidgetCardProps) {
   const handleRebuild = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
-      clearWidgetCode(widget.id);
-      setActiveWidget(widget.id);
+      clearWindowCode(win.id);
+      setActiveWindow(win.id);
     },
-    [widget.id, clearWidgetCode, setActiveWidget]
+    [win.id, clearWindowCode, setActiveWindow]
   );
 
-  const iframeSrc = `/api/widget/${widget.id}/`;
+  const iframeSrc = `/api/widget/${win.id}/`;
 
   const header = (isExpanded: boolean) => (
-    <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-zinc-700">
+    <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#E8E5E0]">
       <div className="flex items-center gap-2 min-w-0">
         {!isExpanded && (
-          <div className="drag-handle cursor-grab active:cursor-grabbing p-0.5 text-zinc-500 hover:text-zinc-300 transition-colors">
+          <div className="drag-handle cursor-grab active:cursor-grabbing p-0.5 text-[#888] hover:text-[#111114] transition-colors">
             <GripVertical className="h-4 w-4" />
           </div>
         )}
-        <span className="text-xs font-medium uppercase tracking-wider text-zinc-300 truncate">
-          {widget.title}
+        <span className="font-mono text-xs font-medium uppercase tracking-[0.06em] text-[#111114] truncate">
+          {win.title}
         </span>
         {isBuilding && (
-          <RefreshCw className="size-3 animate-spin text-zinc-400 shrink-0" />
+          <RefreshCw className="size-3 animate-spin text-[#aaa] shrink-0" />
         )}
       </div>
       <div className="flex items-center gap-1 shrink-0">
         <Button
           variant="ghost"
           size="icon"
-          className="h-6 w-6 text-zinc-500 hover:text-zinc-200 hover:bg-zinc-700"
+          className="h-6 w-6 text-[#888] hover:text-[#111114] hover:bg-[#EFEDE8]"
           onClick={(e) => {
             e.stopPropagation();
             setExpanded(!isExpanded);
@@ -140,10 +140,10 @@ export function WidgetCard({ widget, onRemove }: WidgetCardProps) {
         <Button
           variant="ghost"
           size="icon"
-          className="h-6 w-6 text-zinc-500 hover:text-red-400 hover:bg-zinc-700"
+          className="h-6 w-6 text-[#888] hover:text-[#C0392B] hover:bg-[#EFEDE8]"
           onClick={(e) => {
             e.stopPropagation();
-            onRemove(widget.id);
+            onRemove(win.id);
           }}
         >
           <X className="h-3 w-3" />
@@ -152,8 +152,8 @@ export function WidgetCard({ widget, onRemove }: WidgetCardProps) {
     </div>
   );
 
-  const widgetContent = () => {
-    if (widget.code && isBuilding) {
+  const windowContent = () => {
+    if (win.code && isBuilding) {
       return (
         <CardContent className="relative flex-1 min-h-0 p-0! overflow-hidden">
           <StaticNoise />
@@ -161,14 +161,14 @@ export function WidgetCard({ widget, onRemove }: WidgetCardProps) {
       );
     }
 
-    if (widget.code) {
+    if (win.code) {
       return (
         <CardContent className="relative flex-1 min-h-0 p-0! overflow-hidden">
           <iframe
-            key={widget.iframeVersion}
+            key={win.iframeVersion}
             src={iframeSrc}
             className="absolute inset-0 w-full h-full border-0"
-            title={widget.title}
+            title={win.title}
             sandbox="allow-scripts"
           />
         </CardContent>
@@ -185,8 +185,8 @@ export function WidgetCard({ widget, onRemove }: WidgetCardProps) {
 
     return (
       <CardContent className="flex-1 p-3 overflow-auto">
-        <p className="text-xs text-zinc-500">
-          {widget.description || "Open the chat to start building this widget."}
+        <p className="text-xs text-[#888]">
+          {win.description || "Open the chat to start building this window."}
         </p>
       </CardContent>
     );
@@ -196,33 +196,33 @@ export function WidgetCard({ widget, onRemove }: WidgetCardProps) {
     <>
       <Card
         className={cn(
-          "h-full flex flex-col rounded-none bg-zinc-800 border-zinc-700 ring-zinc-700 py-0 gap-0 cursor-pointer transition-colors hover:bg-zinc-700/80",
-          isActive && "ring-1 ring-teal-500/60 border-teal-500/40"
+          "h-full flex flex-col rounded-none bg-[#F6F5F2] border-[#E8E5E0] ring-[#E8E5E0] py-0 gap-0 cursor-pointer transition-colors hover:bg-[#EFEDE8]",
+          isActive && "ring-1 ring-[#2A7A5B]/60 border-[#2A7A5B]/40"
         )}
-        onClick={() => setActiveWidget(widget.id)}
+        onClick={() => setActiveWindow(win.id)}
       >
         {header(false)}
-        {widgetContent()}
+        {windowContent()}
       </Card>
 
       {expanded &&
         createPortal(
-          <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950/80 backdrop-blur-sm animate-in fade-in duration-150">
-            <Card className="m-4 flex-1 flex flex-col rounded-none bg-zinc-800 border-zinc-700 ring-zinc-700 py-0 gap-0 overflow-hidden">
+          <div className="fixed inset-0 z-50 flex flex-col bg-white/80 backdrop-blur-sm animate-in fade-in duration-150">
+            <Card className="m-4 flex-1 flex flex-col rounded-none bg-[#F6F5F2] border-[#E8E5E0] ring-[#E8E5E0] py-0 gap-0 overflow-hidden">
               {header(true)}
-              {widget.code ? (
+              {win.code ? (
                 <CardContent className="relative flex-1 min-h-0 p-0! overflow-hidden">
                   <iframe
-                    key={widget.iframeVersion}
+                    key={win.iframeVersion}
                     src={iframeSrc}
                     className="absolute inset-0 w-full h-full border-0"
-                    title={widget.title}
+                    title={win.title}
                     sandbox="allow-scripts"
                   />
                 </CardContent>
               ) : (
                 <CardContent className="flex-1 p-6 overflow-auto">
-                  <p className="text-sm text-zinc-500">{widget.description}</p>
+                  <p className="text-sm text-[#888]">{win.description}</p>
                 </CardContent>
               )}
             </Card>

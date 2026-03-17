@@ -2,15 +2,15 @@
 
 import { useMemo, useCallback, useState, useEffect, useRef } from "react";
 import { LayoutGrid, TrendingUp, Shield, Globe } from "lucide-react";
-import { useWidgetStore } from "@/store/widget-store";
-import { WidgetCard } from "@/components/widget-card";
-import { deleteWidgetFromDb, scheduleSyncToServer } from "@/lib/sync-db";
+import { useWindowStore } from "@/store/window-store";
+import { WindowCard } from "@/components/window-card";
+import { deleteWindowFromDb, scheduleSyncToServer } from "@/lib/sync-db";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CreateWidgetDialog } from "@/components/create-widget-dialog";
+import { CreateWindowDialog } from "@/components/create-window-dialog";
 import { CELL_W, CELL_H, MARGIN, InfiniteCanvas } from "@/components/infinite-canvas";
 import { DraggableWidget } from "@/components/draggable-widget";
 import { ZoomControls } from "@/components/zoom-controls";
-import type { CanvasLayout } from "@/store/widget-store";
+import type { CanvasLayout } from "@/store/window-store";
 
 interface Template {
   name: string;
@@ -36,10 +36,10 @@ function TemplateGallery({ containerRef }: { containerRef: React.RefObject<HTMLD
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState<string | null>(null);
-  const applyTemplate = useWidgetStore((s) => s.applyTemplate);
-  const renameDashboard = useWidgetStore((s) => s.renameDashboard);
-  const setViewport = useWidgetStore((s) => s.setViewport);
-  const activeDashboardId = useWidgetStore((s) => s.activeDashboardId);
+  const applyTemplate = useWindowStore((s) => s.applyTemplate);
+  const renameDashboard = useWindowStore((s) => s.renameDashboard);
+  const setViewport = useWindowStore((s) => s.setViewport);
+  const activeDashboardId = useWindowStore((s) => s.activeDashboardId);
   const containerEl = containerRef.current;
 
   useEffect(() => {
@@ -52,7 +52,7 @@ function TemplateGallery({ containerRef }: { containerRef: React.RefObject<HTMLD
 
   const handleApply = async (template: Template) => {
     setApplying(template.name);
-    applyTemplate(template);
+    applyTemplate({ windows: template.widgets });
     if (activeDashboardId) {
       renameDashboard(activeDashboardId, template.name);
     }
@@ -91,10 +91,10 @@ function TemplateGallery({ containerRef }: { containerRef: React.RefObject<HTMLD
   if (loading) {
     return (
       <div className="w-full max-w-5xl mx-auto px-8">
-        <p className="text-[11px] text-zinc-600 uppercase tracking-wider mb-4">Templates</p>
+        <p className="text-[11px] text-[#aaa] uppercase tracking-wider mb-4">Templates</p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-56 bg-zinc-800/30 animate-pulse" />
+            <div key={i} className="h-56 skeleton-shimmer" />
           ))}
         </div>
       </div>
@@ -105,7 +105,7 @@ function TemplateGallery({ containerRef }: { containerRef: React.RefObject<HTMLD
 
   return (
     <div className="w-full max-w-5xl mx-auto px-8">
-      <p className="text-[11px] text-zinc-600 uppercase tracking-wider mb-4">Or start from a template</p>
+      <p className="text-[11px] text-[#aaa] uppercase tracking-wider mb-4">Or start from a template</p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {templates.map((template) => {
           const Icon = ICON_MAP[template.icon] || LayoutGrid;
@@ -115,25 +115,25 @@ function TemplateGallery({ containerRef }: { containerRef: React.RefObject<HTMLD
               key={template.name}
               onClick={() => handleApply(template)}
               disabled={isApplying}
-              className="group relative flex flex-col bg-zinc-900/30 border border-zinc-800 hover:border-zinc-600 hover:bg-zinc-900/60 transition-all text-left disabled:opacity-50 overflow-hidden"
+              className="group relative flex flex-col bg-[#F6F5F2]/30 border border-[#E8E5E0] hover:border-[#D8D5D0] hover:bg-[#F6F5F2]/60 transition-all text-left disabled:opacity-50 overflow-hidden"
             >
               <div className="flex flex-col gap-2 p-5">
                 <div className="flex items-center gap-2">
-                  <Icon className="w-4 h-4 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
-                  <span className="text-xs font-medium uppercase tracking-wider text-zinc-300">
+                  <Icon className="w-4 h-4 text-[#888] group-hover:text-[#111114] transition-colors" />
+                  <span className="text-xs font-medium uppercase tracking-wider text-[#111114]">
                     {template.name}
                   </span>
                 </div>
-                <p className="text-[11px] text-zinc-500 leading-relaxed">
+                <p className="text-[11px] text-[#888] leading-relaxed">
                   {template.description}
                 </p>
-                <div className="text-[10px] text-zinc-600">
-                  {template.widgetCount} widgets
+                <div className="text-[10px] text-[#aaa]">
+                  {template.widgetCount} windows
                 </div>
               </div>
               {isApplying && (
-                <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/80">
-                  <span className="text-xs text-zinc-400 animate-pulse">Loading...</span>
+                <div className="absolute inset-0 flex items-center justify-center bg-white/80">
+                  <span className="text-xs text-[#aaa] animate-pulse">Loading...</span>
                 </div>
               )}
             </button>
@@ -147,19 +147,19 @@ function TemplateGallery({ containerRef }: { containerRef: React.RefObject<HTMLD
 export function DashboardGrid() {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
-    const unsub = useWidgetStore.persist.onFinishHydration(() => setHydrated(true));
+    const unsub = useWindowStore.persist.onFinishHydration(() => setHydrated(true));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- needed for Zustand hydration check
-    if (useWidgetStore.persist.hasHydrated()) setHydrated(true);
+    if (useWindowStore.persist.hasHydrated()) setHydrated(true);
     return unsub;
   }, []);
 
-  const allWidgets = useWidgetStore((s) => s.widgets);
-  const dashboards = useWidgetStore((s) => s.dashboards);
-  const activeDashboardId = useWidgetStore((s) => s.activeDashboardId);
-  const updateWidgetLayout = useWidgetStore((s) => s.updateWidgetLayout);
-  const removeWidget = useWidgetStore((s) => s.removeWidget);
-  const viewports = useWidgetStore((s) => s.viewports);
-  const setViewport = useWidgetStore((s) => s.setViewport);
+  const allWindows = useWindowStore((s) => s.windows);
+  const dashboards = useWindowStore((s) => s.dashboards);
+  const activeDashboardId = useWindowStore((s) => s.activeDashboardId);
+  const updateWindowLayout = useWindowStore((s) => s.updateWindowLayout);
+  const removeWindow = useWindowStore((s) => s.removeWindow);
+  const viewports = useWindowStore((s) => s.viewports);
+  const setViewport = useWindowStore((s) => s.setViewport);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
@@ -182,10 +182,10 @@ export function DashboardGrid() {
 
   const activeDashboard = dashboards.find((d) => d.id === activeDashboardId);
 
-  const widgets = useMemo(() => {
-    if (!activeDashboard) return allWidgets;
-    return allWidgets.filter((w) => activeDashboard.widgetIds.includes(w.id));
-  }, [allWidgets, activeDashboard]);
+  const windows = useMemo(() => {
+    if (!activeDashboard) return allWindows;
+    return allWindows.filter((w) => activeDashboard.windowIds.includes(w.id));
+  }, [allWindows, activeDashboard]);
 
   const DEFAULT_VIEWPORT = { panX: 24, panY: 60, zoom: 1 };
 
@@ -204,17 +204,17 @@ export function DashboardGrid() {
 
   const handleRemove = useCallback(
     (id: string) => {
-      removeWidget(id);
-      deleteWidgetFromDb(id);
+      removeWindow(id);
+      deleteWindowFromDb(id);
     },
-    [removeWidget]
+    [removeWindow]
   );
 
   const handleLayoutChange = useCallback(
-    (widgetId: string, layout: CanvasLayout) => {
-      updateWidgetLayout(widgetId, layout);
+    (windowId: string, layout: CanvasLayout) => {
+      updateWindowLayout(windowId, layout);
     },
-    [updateWidgetLayout]
+    [updateWindowLayout]
   );
 
   if (!hydrated) {
@@ -223,21 +223,21 @@ export function DashboardGrid() {
 
   return (
     <div ref={containerRef} className="min-w-0 flex-1 w-full overflow-hidden relative">
-      {widgets.length === 0 ? (
+      {windows.length === 0 ? (
         <ScrollArea className="h-full w-full">
           <div className="flex flex-col items-center justify-center min-h-full py-16 gap-12">
             <div className="flex flex-col items-center gap-1.5 text-center">
-              <div className="flex items-center justify-center w-10 h-10 bg-zinc-800 text-zinc-400 mb-2">
+              <div className="flex items-center justify-center w-10 h-10 bg-[#F6F5F2] text-[#aaa] mb-2">
                 <LayoutGrid className="w-5 h-5" />
               </div>
-              <div className="text-sm font-medium text-zinc-300 uppercase tracking-widest">
-                No Widgets Yet
+              <div className="text-sm font-medium text-[#111114] uppercase tracking-widest">
+                No Windows Yet
               </div>
-              <p className="text-xs text-zinc-500 max-w-xs">
-                Get started by adding your first widget or pick a template below.
+              <p className="text-xs text-[#888] max-w-xs">
+                Get started by adding your first window or pick a template below.
               </p>
               <div className="mt-3">
-                <CreateWidgetDialog />
+                <CreateWindowDialog />
               </div>
             </div>
             <TemplateGallery containerRef={containerRef} />
@@ -251,17 +251,17 @@ export function DashboardGrid() {
             zoom={viewport.zoom}
             onViewportChange={handleViewportChange}
           >
-            {widgets.map((widget) => (
+            {windows.map((win) => (
               <DraggableWidget
-                key={widget.id}
-                x={widget.layout.x}
-                y={widget.layout.y}
-                w={widget.layout.w}
-                h={widget.layout.h}
+                key={win.id}
+                x={win.layout.x}
+                y={win.layout.y}
+                w={win.layout.w}
+                h={win.layout.h}
                 zoom={viewport.zoom}
-                onLayoutChange={(layout) => handleLayoutChange(widget.id, layout)}
+                onLayoutChange={(layout) => handleLayoutChange(win.id, layout)}
               >
-                <WidgetCard widget={widget} onRemove={handleRemove} />
+                <WindowCard win={win} onRemove={handleRemove} />
               </DraggableWidget>
             ))}
           </InfiniteCanvas>
@@ -271,7 +271,7 @@ export function DashboardGrid() {
             panY={viewport.panY}
             containerWidth={containerSize.width}
             containerHeight={containerSize.height}
-            widgets={widgets}
+            widgets={windows}
             onViewportChange={handleViewportChange}
           />
         </>

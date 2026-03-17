@@ -1,10 +1,10 @@
 import Docker from "dockerode";
 import getPort, { portNumbers } from "get-port";
 import {
-  getWidgetFiles,
-  setWidgetFiles,
-  getWidget,
-  upsertWidget,
+  getWindowFiles,
+  setWindowFiles,
+  getWindow,
+  upsertWindow,
 } from "@/db/widgets";
 
 const docker = new Docker();
@@ -14,7 +14,7 @@ const CONTAINER_NAME = "widget-runtime";
 
 // ── Types ──
 
-interface WidgetStatus {
+interface WindowStatus {
   status: "building" | "ready" | "error";
   port: number;
   startedAt?: number;
@@ -162,20 +162,20 @@ export function validatePackages(packages: string[]): void {
 
 // ── File operations (SQLite-backed) ──
 
-export async function writeWidgetFile(
+export async function writeWindowFile(
   widgetId: string,
   relativePath: string,
   content: string,
 ): Promise<void> {
   const safePath = sanitizePath(relativePath);
-  const files = getWidgetFiles(widgetId);
+  const files = getWindowFiles(widgetId);
   files[safePath] = content;
 
-  const existing = getWidget(widgetId);
+  const existing = getWindow(widgetId);
   if (existing) {
-    setWidgetFiles(widgetId, files);
+    setWindowFiles(widgetId, files);
   } else {
-    upsertWidget({
+    upsertWindow({
       id: widgetId,
       code: safePath === "src/App.tsx" ? content : null,
       filesJson: JSON.stringify(files),
@@ -183,20 +183,20 @@ export async function writeWidgetFile(
   }
 }
 
-export async function readWidgetFile(
+export async function readWindowFile(
   widgetId: string,
   relativePath: string,
 ): Promise<string | null> {
   const safePath = sanitizePath(relativePath);
-  const files = getWidgetFiles(widgetId);
+  const files = getWindowFiles(widgetId);
   return files[safePath] ?? null;
 }
 
-export async function listWidgetFiles(widgetId: string): Promise<string[]> {
-  return Object.keys(getWidgetFiles(widgetId)).sort();
+export async function listWindowFiles(widgetId: string): Promise<string[]> {
+  return Object.keys(getWindowFiles(widgetId)).sort();
 }
 
-export async function deleteWidgetFile(
+export async function deleteWindowFile(
   widgetId: string,
   relativePath: string,
 ): Promise<void> {
@@ -204,19 +204,19 @@ export async function deleteWidgetFile(
   if (safePath === "src/App.tsx") {
     throw new Error("Cannot delete the entry point App.tsx");
   }
-  const files = getWidgetFiles(widgetId);
+  const files = getWindowFiles(widgetId);
   delete files[safePath];
-  setWidgetFiles(widgetId, files);
+  setWindowFiles(widgetId, files);
 }
 
 // ── Dependencies (stored in files map as deps.json) ──
 
-export async function addWidgetDependencies(
+export async function addWindowDependencies(
   widgetId: string,
   packages: string[],
 ): Promise<string[]> {
   validatePackages(packages);
-  const files = getWidgetFiles(widgetId);
+  const files = getWindowFiles(widgetId);
   let existing: string[] = [];
   try {
     if (files["deps.json"]) {
@@ -227,14 +227,14 @@ export async function addWidgetDependencies(
   }
   const merged = [...new Set([...existing, ...packages])];
   files["deps.json"] = JSON.stringify(merged);
-  setWidgetFiles(widgetId, files);
+  setWindowFiles(widgetId, files);
   return merged;
 }
 
 // ── Build mutex ──
 
 const buildLocks = new Map<string, Promise<void>>();
-const widgetStatuses = new Map<string, WidgetStatus>();
+const windowStatuses = new Map<string, WindowStatus>();
 
 // ── Build a widget inside the runtime container ──
 
@@ -242,12 +242,12 @@ async function doBuild(widgetId: string): Promise<void> {
   const port = await ensureRuntime();
   const container = docker.getContainer(runtimeContainerId!);
 
-  widgetStatuses.set(widgetId, { status: "building", port });
+  windowStatuses.set(widgetId, { status: "building", port });
 
   try {
-    const files = getWidgetFiles(widgetId);
+    const files = getWindowFiles(widgetId);
     if (!files["src/App.tsx"]) {
-      widgetStatuses.set(widgetId, { status: "error", port });
+      windowStatuses.set(widgetId, { status: "error", port });
       console.error(`[widget-runtime] No src/App.tsx for ${widgetId}`);
       return;
     }
@@ -277,15 +277,15 @@ async function doBuild(widgetId: string): Promise<void> {
 
     if (result.exitCode !== 0) {
       console.error(`[widget-runtime] Build failed for ${widgetId}:`, result.output);
-      widgetStatuses.set(widgetId, { status: "error", port });
+      windowStatuses.set(widgetId, { status: "error", port });
       return;
     }
 
     console.log(`[widget-runtime] Widget ${widgetId} built successfully`);
-    widgetStatuses.set(widgetId, { status: "ready", port });
+    windowStatuses.set(widgetId, { status: "ready", port });
   } catch (err) {
     console.error(`[widget-runtime] Build error for ${widgetId}:`, err);
-    widgetStatuses.set(widgetId, { status: "error", port });
+    windowStatuses.set(widgetId, { status: "error", port });
   }
 }
 
@@ -339,7 +339,7 @@ function createTarEntry(name: string, data: Buffer): Buffer {
 
 // ── Public API ──
 
-export async function buildWidget(widgetId: string): Promise<void> {
+export async function buildWindow(widgetId: string): Promise<void> {
   const existing = buildLocks.get(widgetId);
   if (existing) await existing;
 
@@ -354,10 +354,10 @@ export async function buildWidget(widgetId: string): Promise<void> {
 
 const BUILD_TIMEOUT_MS = 120_000;
 
-export async function ensureWidget(widgetId: string): Promise<WidgetStatus> {
+export async function ensureWindow(widgetId: string): Promise<WindowStatus> {
   const port = await ensureRuntime();
 
-  const existing = widgetStatuses.get(widgetId);
+  const existing = windowStatuses.get(widgetId);
   if (existing && existing.status === "ready") {
     if (existing.port === port) return existing;
     // Port changed (container recreated) — re-check below
@@ -376,36 +376,36 @@ export async function ensureWidget(widgetId: string): Promise<WidgetStatus> {
   try {
     const result = await execInRuntime(`test -f /app/dist/${widgetId}/index.html && echo exists`);
     if (result.output.includes("exists")) {
-      const status: WidgetStatus = { status: "ready", port };
-      widgetStatuses.set(widgetId, status);
+      const status: WindowStatus = { status: "ready", port };
+      windowStatuses.set(widgetId, status);
       return status;
     }
   } catch {
     // Not built yet
   }
 
-  const status: WidgetStatus = { status: "building", port, startedAt: Date.now() };
-  widgetStatuses.set(widgetId, status);
-  buildWidget(widgetId).catch((err) => {
+  const status: WindowStatus = { status: "building", port, startedAt: Date.now() };
+  windowStatuses.set(widgetId, status);
+  buildWindow(widgetId).catch((err) => {
     console.error(`[widget-runtime] Background build failed for ${widgetId}:`, err);
   });
   return status;
 }
 
-export async function rebuildWidget(widgetId: string): Promise<WidgetStatus> {
+export async function rebuildWindow(widgetId: string): Promise<WindowStatus> {
   const port = await ensureRuntime();
-  const status: WidgetStatus = { status: "building", port };
-  widgetStatuses.set(widgetId, status);
+  const status: WindowStatus = { status: "building", port };
+  windowStatuses.set(widgetId, status);
 
-  buildWidget(widgetId).catch((err) => {
+  buildWindow(widgetId).catch((err) => {
     console.error(`[widget-runtime] Rebuild failed for ${widgetId}:`, err);
   });
 
   return status;
 }
 
-export async function stopWidget(widgetId: string): Promise<void> {
-  widgetStatuses.delete(widgetId);
+export async function stopWindow(widgetId: string): Promise<void> {
+  windowStatuses.delete(widgetId);
   if (!runtimeContainerId) return;
   try {
     await execInRuntime(`rm -rf /app/dist/${widgetId} /app/widgets/${widgetId}`);
@@ -414,8 +414,8 @@ export async function stopWidget(widgetId: string): Promise<void> {
   }
 }
 
-export function getWidgetStatus(widgetId: string): WidgetStatus | null {
-  return widgetStatuses.get(widgetId) ?? null;
+export function getWindowStatus(widgetId: string): WindowStatus | null {
+  return windowStatuses.get(widgetId) ?? null;
 }
 
 async function waitForReady(port: number, timeout = 60000): Promise<void> {

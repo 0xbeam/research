@@ -117,13 +117,13 @@ export function InfiniteCanvas({
 
   const DOT_SPACING = 22;
   const scaledSpacing = DOT_SPACING * zoom;
-  const gridBg = `radial-gradient(circle, rgba(255,255,255,0.10) ${0.8 * zoom}px, transparent ${0.8 * zoom}px)`;
+  const gridBg = `radial-gradient(circle, #E8E5E0 ${0.8 * zoom}px, transparent ${0.8 * zoom}px)`;
 
   return (
     <div
       ref={containerRef}
       data-canvas-bg
-      className="relative w-full h-full overflow-hidden"
+      className="relative w-full h-full overflow-hidden bg-white"
       style={{
         cursor: isPanning ? "grabbing" : "grab",
         backgroundImage: gridBg,

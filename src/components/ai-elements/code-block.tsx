@@ -25,7 +25,7 @@ export function CodeBlock({
   return (
     <div
       className={cn(
-        "my-4 w-full min-w-0 max-w-full overflow-hidden border border-zinc-800 bg-black text-zinc-100",
+        "my-4 w-full min-w-0 max-w-full overflow-hidden border border-[#E8E5E0] bg-[#F6F5F2] text-[#111114]",
         className
       )}
       data-language={language}
@@ -43,7 +43,7 @@ export function CodeBlockHeader({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2",
+        "flex items-center justify-between gap-2 border-b border-[#E8E5E0] px-3 py-2",
         className
       )}
       {...props}
@@ -60,7 +60,7 @@ export function CodeBlockTitle({
 }: ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex min-w-0 items-center gap-2 text-zinc-400", className)}
+      className={cn("flex min-w-0 items-center gap-2 text-[#aaa]", className)}
       {...props}
     >
       {children}
@@ -107,7 +107,7 @@ function ActionButton({
     <button
       type="button"
       className={cn(
-        "inline-flex h-6 w-6 items-center justify-center text-zinc-500 transition-colors hover:bg-zinc-700 hover:text-zinc-200 disabled:opacity-50",
+        "inline-flex h-6 w-6 items-center justify-center text-[#888] transition-colors hover:bg-[#EFEDE8] hover:text-[#111114] disabled:opacity-50",
         className
       )}
       {...props}
@@ -191,7 +191,7 @@ export function CodeBlockContent({
       try {
         const result = await codeToTokens(plainCode, {
           lang: (language || "text") as import("shiki").BundledLanguage,
-          theme: "github-dark",
+          theme: "github-light",
         });
 
         if (!cancelled) {
@@ -216,7 +216,7 @@ export function CodeBlockContent({
       {tokensResult ? (
         <pre
           className="w-max min-w-full bg-transparent pr-2 py-3 pl-3 text-xs leading-6"
-          style={{ color: tokensResult.fg ?? "#e4e4e7" }}
+          style={{ color: tokensResult.fg ?? "#111114" }}
         >
           <code className="font-mono text-xs">
             {tokensResult.tokens.map((line, index) => (
@@ -251,7 +251,7 @@ export function CodeBlockContent({
           </code>
         </pre>
       ) : (
-        <pre className="w-max min-w-full bg-transparent pr-2 py-3 pl-3 text-xs leading-6 text-zinc-100">
+        <pre className="w-max min-w-full bg-transparent pr-2 py-3 pl-3 text-xs leading-6 text-[#111114]">
           <code>
             {plainLines.map((line, index) => (
               <div key={index} className="font-mono whitespace-pre">

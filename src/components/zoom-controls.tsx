@@ -4,7 +4,7 @@ import { useMemo, useCallback, useRef } from "react";
 import { Minus, Plus, Maximize, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CELL_W, CELL_H, MARGIN } from "@/components/infinite-canvas";
-import type { CanvasLayout } from "@/store/widget-store";
+import type { CanvasLayout } from "@/store/window-store";
 
 const ZOOM_STEP = 0.05;
 
@@ -103,31 +103,31 @@ export function ZoomControls({
         widgets={widgets}
         onViewportChange={onViewportChange}
       />
-      <div className="flex items-center justify-between gap-1 bg-zinc-800 border border-zinc-700 px-1 py-1">
+      <div className="flex items-center justify-between gap-1 bg-[#F6F5F2] border border-[#E8E5E0] px-1 py-1">
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700"
+          className="h-7 w-7 text-[#888] hover:text-[#111114] hover:bg-[#EFEDE8]"
           onClick={zoomOut}
         >
           <Minus className="h-3.5 w-3.5" />
         </Button>
-        <span className="text-[11px] text-zinc-400 w-10 text-center tabular-nums select-none">
+        <span className="text-[11px] text-[#888] w-10 text-center tabular-nums select-none">
           {Math.round(zoom * 100)}%
         </span>
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700"
+          className="h-7 w-7 text-[#888] hover:text-[#111114] hover:bg-[#EFEDE8]"
           onClick={zoomIn}
         >
           <Plus className="h-3.5 w-3.5" />
         </Button>
-        <div className="w-px h-4 bg-zinc-700 mx-0.5" />
+        <div className="w-px h-4 bg-[#E8E5E0] mx-0.5" />
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700"
+          className="h-7 w-7 text-[#888] hover:text-[#111114] hover:bg-[#EFEDE8]"
           onClick={fitToView}
           title="Fit to view"
         >
@@ -136,7 +136,7 @@ export function ZoomControls({
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700"
+          className="h-7 w-7 text-[#888] hover:text-[#111114] hover:bg-[#EFEDE8]"
           onClick={resetView}
           title="Reset view"
         >
@@ -279,7 +279,7 @@ function Minimap({
   return (
     <div
       ref={mapRef}
-      className="relative w-full bg-zinc-900/90 border border-zinc-700 cursor-crosshair select-none overflow-hidden"
+      className="relative w-full bg-[#F6F5F2]/90 border border-[#E8E5E0] cursor-crosshair select-none overflow-hidden"
       style={{ height: MINIMAP_H }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -294,7 +294,7 @@ function Minimap({
             y={r.y}
             width={Math.max(2, r.w)}
             height={Math.max(2, r.h)}
-            fill="rgba(161,161,170,0.35)"
+            fill="rgba(42,122,91,0.25)"
             rx={1}
           />
         ))}
@@ -304,7 +304,7 @@ function Minimap({
           width={viewRect.w}
           height={viewRect.h}
           fill="none"
-          stroke="rgba(94,234,212,0.6)"
+          stroke="rgba(42,122,91,0.6)"
           strokeWidth={1.5}
           rx={1}
         />

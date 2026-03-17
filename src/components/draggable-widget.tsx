@@ -137,7 +137,7 @@ export function DraggableWidget({
     <>
       {dragOffset && snappedX !== null && snappedY !== null && (
         <div
-          className="absolute border border-dashed border-teal-500/50 bg-teal-500/5 pointer-events-none"
+          className="absolute border border-dashed border-[#2A7A5B]/50 bg-[#2A7A5B]/5 pointer-events-none"
           style={{
             left: gridToPixelX(snappedX),
             top: gridToPixelY(snappedY),
@@ -165,7 +165,7 @@ export function DraggableWidget({
           onPointerDown={handleResizeStart}
         >
           <svg
-            className="absolute right-0.5 bottom-0.5 w-2.5 h-2.5 text-zinc-600 opacity-0 group-hover:opacity-100 transition-opacity"
+            className="absolute right-0.5 bottom-0.5 w-2.5 h-2.5 text-[#aaa] opacity-0 group-hover:opacity-100 transition-opacity"
             viewBox="0 0 10 10"
             fill="currentColor"
           >

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Infinite Monitor",
-  description: "An infinite dashboard, completely customizable by the user.",
+  title: "Windows",
+  description: "Internal ops dashboard — describe what you need, AI builds it.",
 };
 
 export default function RootLayout({
@@ -13,8 +12,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className={`${GeistMono.className} antialiased`}>
+    <html lang="en">
+      <head>
+        <link
+          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=DM+Mono:wght@400;500&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="font-body antialiased">
         {children}
       </body>
     </html>

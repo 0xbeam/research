@@ -2,25 +2,25 @@
 
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useWidgetStore } from "@/store/widget-store";
+import { useWindowStore } from "@/store/window-store";
 import { scheduleSyncToServer } from "@/lib/sync-db";
 
-export function CreateWidgetDialog() {
-  const addWidget = useWidgetStore((s) => s.addWidget);
-  const setActiveWidget = useWidgetStore((s) => s.setActiveWidget);
+export function CreateWindowDialog() {
+  const addWindow = useWindowStore((s) => s.addWindow);
+  const setActiveWindow = useWindowStore((s) => s.setActiveWindow);
 
   return (
     <Button
       size="sm"
-      className="gap-1.5 border border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700 uppercase tracking-wider text-xs"
+      className="gap-1.5 border border-[#E8E5E0] bg-[#F6F5F2] text-[#111114] hover:bg-[#EFEDE8] font-mono uppercase tracking-wider text-xs"
       onClick={() => {
-        const id = addWidget();
-        setActiveWidget(id);
+        const id = addWindow();
+        setActiveWindow(id);
         scheduleSyncToServer();
       }}
     >
       <Plus className="h-4 w-4" />
-      Add Widget
+      Add Window
     </Button>
   );
 }

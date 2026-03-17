@@ -45,7 +45,7 @@ export function PromptInputTextarea({
     <textarea
       rows={3}
       className={cn(
-        "min-h-20 w-full resize-none rounded-none border border-zinc-700 bg-black px-2.5 py-2 text-xs text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-zinc-600",
+        "min-h-20 w-full resize-none rounded-none border border-[#E8E5E0] bg-white px-2.5 py-2 text-xs text-[#111114] outline-none placeholder:text-[#888] focus:border-[#2A7A5B]",
         className
       )}
       onKeyDown={handleKeyDown}
@@ -64,7 +64,7 @@ export function PromptInputSubmit({
       type="submit"
       size="icon-sm"
       className={cn(
-        "border border-zinc-700 bg-zinc-100 text-zinc-900 hover:bg-white",
+        "border border-[#E8E5E0] bg-[#2A7A5B] text-white hover:bg-[#1F5F46]",
         className
       )}
       {...props}
@@ -120,7 +120,7 @@ export function PromptInputFileUpload({
         type="button"
         variant="ghost"
         size="icon-sm"
-        className={cn("text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800", className)}
+        className={cn("text-[#888] hover:text-[#111114] hover:bg-[#EFEDE8]", className)}
         onClick={() => inputRef.current?.click()}
         disabled={disabled}
         {...props}
